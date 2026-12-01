@@ -350,6 +350,28 @@ https://claude.ai/artifact/HjMzbMoujyt6mRRSc2AJ9U).
 - Grafik digambar `assets/rekap.js` (SVG tanpa pustaka, gaya disisipkan sendiri; dipakai ulang English Reading).
   Warna status lolos validator dataviz: #A8432E / #B7862A / #2F7A4C.
 
+## Rapor per siswa (1 Des 2026)
+
+Rapor perkembangan untuk siswa & orang tua, dibagikan bersama rapor semester (desain disetujui user 30 Nov; rinci di
+RENCANA_RAPOR_MATDAS.md di folder induk). Perkembangan Siswa → Rekomendasi Semester → kartu **Rapor per siswa**:
+per kelompok atau per kelas (rombel) → Tampilkan siswa → **Unduh rapor** (.docx, satu lembar Folio 215 × 330 mm per siswa,
+satu section Word per siswa) atau Unduh per baris untuk satu siswa. Logika di `assets/rapor.js`; Word dibuat `docx@9.7.2` (jsDelivr + hash).
+
+- Data: `mtd_rapor_data(p_pin, p_kelompok, p_kelas)` (migrasi `database_tryout/.../20261201130000_matdas_rapor_per_siswa.sql`,
+  ±0,7 dtk per kelompok). Pertemuan = hari ≥ 5 siswa kelompok membuka sesi kelas; menit = detik jawaban (≤ 10 mnt/soal,
+  ≤ selang sesi). Puncak = posisi terjauh semester ini (siswa yang dikembalikan lewat Rekomendasi tetap terlihat sampai mana);
+  "Mulai dari" = posisi sekarang. Hasil tes klaster dari `mtd_klaster_rekomendasi` (RM) yang sudah dimuat tab ini.
+- Kesimpulan asesmen "Mengulang mulai …" hanya bila posisi sudah dipindah ke level yang belum dikuasai (atau sebelumnya) padahal
+  puncaknya sudah melewati level itu; sebelum Terapkan tertulis "Posisi tetap · perlu diperkuat" + peringatan di layar.
+- Catatan guru: bank 7 keadaan × 5 kalimat (`RAPOR_BANK`), dipilih otomatis (urutan F, E, C, G, A, D, B; variasi bergiliran
+  per kelompok), boleh diganti per siswa → `mtd_rapor_catatan` (per semester, simpan kode A1..G5 saja).
+- Admin (Pengaturan rapor): target materi per MD10/MD11/MD12 (patokan di atas/sesuai/perlu dikejar; tidak untuk siswa bertahapan
+  khusus) + batas pemilih catatan (hadir 70%, benar 60%, mandiri 120 mnt; **tidak dicetak**) → `mtd_pengaturan` kunci `rapor`.
+- Aturan isi: tanpa TKA/UTBK ("Persiapan TKA/UTBK" → "Materi Gabungan"), tanpa peringkat, tanda tangan orang tua/wali + guru Matdas
+  (nama guru kelompok; pilihan "nama guru ditulis tangan"), hemat tinta (biru tua + abu-abu, emas aksen, arsir), tanpa latar gelap.
+- Diuji 1 Des 2026: 13 uji Chrome dengan server tiruan (data sungguhan MD12-6, MD11-5, kelas 10-3); Word → PDF tepat 1 halaman
+  per siswa (40/37/39), termasuk kasus terberat (18 materi + 10 baris tes klaster).
+
 ## Ujian bersama (ratusan siswa sekaligus)
 
 Diukur 4 Okt 2026 di server Supabase Tryout (paket gratis, Tokyo) dengan 800 siswa tiruan

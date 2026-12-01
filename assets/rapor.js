@@ -1,0 +1,661 @@
+/* Rapor Matematika Dasar per siswa (1 Des 2026; desain disetujui user 30 Nov — RENCANA_RAPOR_MATDAS.md).
+   Halaman guru → Perkembangan Siswa → Rekomendasi Semester → kartu "Rapor per siswa":
+   pilih kelompok/kelas → daftar siswa + catatan guru (otomatis dari bank kalimat, boleh diganti, DISIMPAN di server)
+   → Unduh rapor (.docx): satu lembar Folio 215 × 330 mm per siswa, hemat tinta (biru tua + abu-abu, emas hanya aksen,
+   arsir sebagai pembeda), tanpa latar gelap, tanpa peringkat, tanpa kata TKA/UTBK.
+   Server: mtd_rapor_data (angka per siswa), mtd_rapor_catatan_simpan, mtd_rapor_atur_simpan (admin);
+   hasil tes klaster dari mtd_klaster_rekomendasi (RM, sudah dimuat tab Rekomendasi Semester).
+   Batas angka pemilih catatan (hadir/benar/mandiri) TIDAK dicetak di rapor (keputusan user 1 Des). */
+"use strict";
+
+/* ---------- bank kalimat catatan guru (DISETUJUI user 30 Nov 2026) ---------- */
+const RAPOR_BANK = {
+  A: ["Luar biasa, Ananda {nama}! Ananda melangkah lebih cepat dari target. Pertahankan semangat dan tetap teliti, ya.",
+      "Kemajuan Ananda {nama} semester ini sangat baik. Terus jaga ketekunan ini di semester genap.",
+      "Ananda {nama}, kerja keras Ananda terlihat jelas. Hadapi {materi_berikut} dengan semangat yang sama.",
+      "Hebat, Ananda {nama}! Ananda sudah melampaui target. Sesekali ulang materi lama agar tetap ingat.",
+      "Hasil belajar Ananda {nama} membanggakan. Teruslah penasaran dan berani mencoba soal baru."],
+  B: ["Bagus, Ananda {nama}! Ananda berjalan sesuai target. Teruskan latihan rutin agar langkah makin mantap.",
+      "Kemajuan Ananda {nama} stabil dan teratur. Sedikit latihan tambahan tiap minggu akan membuat Ananda makin cepat.",
+      "Kerja bagus, Ananda {nama}. Ananda sudah sampai di {level_sekarang}; terus semangat menuju level berikutnya.",
+      "Ananda {nama} sudah belajar dengan baik semester ini. Pertahankan, dan tambah latihan mandiri di rumah.",
+      "Langkah Ananda {nama} sudah tepat. Tetap tekun, hasil yang lebih baik menanti di semester genap."],
+  C: ["Ananda {nama}, setiap langkah kecil tetap berarti. Latihan 15 menit tiap hari akan membantu mengejar target.",
+      "Jangan menyerah, Ananda {nama}! Ananda pasti bisa jika berlatih sedikit demi sedikit setiap hari.",
+      "Saya yakin Ananda {nama} mampu. Mari kita kejar target bersama di semester genap.",
+      "Belajar itu perjalanan, Ananda {nama}. Fokus pada satu materi sampai paham, lalu lanjutkan dengan percaya diri.",
+      "Kemajuan Ananda {nama} sudah dimulai. Rajin bertanya dan berlatih akan membuat Ananda cepat mencapai target."],
+  D: ["Latihan mandiri Ananda {nama} patut dipuji. Kebiasaan baik ini adalah kunci keberhasilan.",
+      "Terima kasih sudah rajin berlatih di rumah, Ananda {nama}. Usaha Ananda terlihat dari kemajuan yang dicapai.",
+      "Semangat berlatih mandiri Ananda {nama} luar biasa. Teruskan kebiasaan baik ini di semester genap.",
+      "Ananda {nama} tidak hanya belajar di kelas, tetapi juga di rumah. Itu sikap pembelajar sejati.",
+      "Ketekunan Ananda {nama} berlatih mandiri sangat membanggakan. Terus jaga semangat ini, ya."],
+  E: ["Kehadiran di kelas sangat membantu kemajuan Ananda {nama}. Usahakan selalu hadir di semester genap, ya.",
+      "Ananda {nama} punya kemampuan yang baik. Hadir lebih rutin akan membuat kemajuan Ananda makin cepat.",
+      "Ananda {nama}, setiap pertemuan membawa materi baru. Ayo hadir lebih sering agar tidak tertinggal.",
+      "Bila berhalangan hadir, Ananda {nama} bisa mengejar lewat latihan mandiri. Semangat, ya!",
+      "Belajar rutin adalah kunci, Ananda {nama}. Ayo usahakan hadir di setiap pertemuan semester genap."],
+  F: ["Mengulang {level_ulang} akan membuat dasar Ananda {nama} makin kuat dan langkah berikutnya lebih mudah.",
+      "Asesmen menunjukkan {level_ulang} perlu diperkuat. Tidak apa-apa, Ananda {nama}; mengulang adalah bagian dari belajar.",
+      "Ananda {nama}, kita perkuat dulu {level_ulang} di awal semester genap, lalu melangkah lebih mantap.",
+      "Mengulang bukan mundur, Ananda {nama}. Dengan menguasai {level_ulang}, Ananda akan lebih percaya diri.",
+      "Asesmen membantu kita tahu bagian yang perlu diperkuat. Ayo mantapkan {level_ulang} bersama, Ananda {nama}."],
+  G: ["Ananda {nama} sudah berusaha keras. Baca soal pelan-pelan dan periksa kembali jawaban sebelum mengirim.",
+      "Ketelitian akan membuat hasil Ananda {nama} makin baik. Coba cek ulang setiap langkah hitungan.",
+      "Ananda {nama}, manfaatkan Tinjau kesalahanku untuk belajar dari jawaban yang keliru agar makin teliti.",
+      "Tidak perlu terburu-buru, Ananda {nama}. Kerjakan dengan tenang; ketepatan lebih penting daripada kecepatan.",
+      "Ananda {nama} sudah paham caranya. Sekarang tinggal melatih ketelitian agar jawaban makin tepat."],
+};
+const RAPOR_KEADAAN = { F: "Asesmen: ada level yang perlu diulang", E: "Kehadiran kurang", C: "Perlu dikejar", G: "Ketelitian",
+  A: "Maju cepat", D: "Rajin latihan mandiri", B: "Sesuai target" };
+const RAPOR_URUT = ["F", "E", "C", "G", "A", "D", "B"];
+const RAPOR_BATAS = { hadir: 70, benar: 60, mandiri: 120 };   // sementara; admin bisa mengubah (tidak dicetak)
+const RAPOR_SARAN = {
+  F: ["Ulangi level yang ditandai sampai lancar.", "Buka Tinjau kesalahanku tiap selesai berlatih.", "Latihan mandiri 15 menit, 2 kali seminggu."],
+  E: ["Usahakan hadir di setiap pertemuan Matdas.", "Bila berhalangan, kejar lewat latihan mandiri.", "Buka Tinjau kesalahanku tiap selesai berlatih."],
+  C: ["Latihan mandiri 15 menit, 2 kali seminggu.", "Fokus pada satu materi sampai lancar.", "Bertanya kepada guru bila belum paham."],
+  G: ["Baca soal pelan-pelan sampai selesai.", "Periksa ulang jawaban sebelum mengirim.", "Buka Tinjau kesalahanku tiap selesai berlatih."],
+  A: ["Pertahankan latihan rutin setiap pekan.", "Sesekali ulang materi lama agar tetap ingat.", "Tetap teliti walau sudah lancar."],
+  D: ["Teruskan latihan mandiri setiap pekan.", "Buka Tinjau kesalahanku tiap selesai berlatih.", "Tetap teliti walau sudah lancar."],
+  B: ["Latihan mandiri 15 menit setiap pekan.", "Buka Tinjau kesalahanku tiap selesai berlatih.", "Tetap teliti dan jangan terburu-buru."],
+};
+const RAPOR_ORTU = ["Tanyakan materi Matdas yang dipelajari minggu ini.", "Sediakan waktu tenang 2 × 15 menit untuk berlatih.", "Puji kerajinannya, bukan hanya nilainya."];
+const RAPOR_ORTU_E = ["Dorong Ananda hadir di setiap pertemuan Matdas.", "Sediakan waktu tenang 2 × 15 menit untuk berlatih.", "Puji kerajinannya, bukan hanya nilainya."];
+
+/* ---------- pembantu teks ---------- */
+// "Persiapan TKA"/"Persiapan UTBK" tidak boleh tampil di rapor (keputusan user 30 Nov) → "Materi Gabungan".
+const rpMateri = (nm) => /persiapan\s+(tka|utbk)/i.test(nm || "") ? "Materi Gabungan" : String(nm || "").replace(/\s*\(Figural\)/i, "");
+const rpMateriKode = (k) => rpMateri(namaTingkat(k));
+const rpPanggil = (nama) => { const w = String(nama || "").trim().split(/\s+/)[0] || ""; return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); };
+const RP_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const rpTgl = (iso) => { const d = new Date(String(iso).slice(0, 10) + "T00:00:00"); return isNaN(d) ? "" : `${d.getDate()} ${RP_BULAN[d.getMonth()]} ${d.getFullYear()}`; };
+const RP_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const rpJam = (mnt) => { mnt = Math.round(mnt || 0); return mnt < 60 ? [0, mnt] : [Math.floor(mnt / 60), mnt % 60]; };
+const rpJamTeks = (mnt) => { const [j, m] = rpJam(mnt); return j ? `${j} jam${m ? ` ${m} mnt` : ""}` : `${m} mnt`; };
+const rpUmumNama = (m) => String(m || "").replace(/\s*\([^)]*\)\s*$/, "");
+const rpKelasDari = (kel) => (String(kel || "").match(/MD\s*(\d{2})/i) || [])[1] || "";
+
+/* ---------- keadaan siswa & catatan otomatis ---------- */
+function rpTes(nisn) { return (RM || []).find((r) => r.nisn === nisn) || null; }
+
+// Patokan target kelas (hanya bila admin sudah mengisi target dan siswa tidak di tahapan khusus).
+function rpPatokan(s, atur) {
+  const kls = rpKelasDari(s.kelompok), kode = atur && atur.target && atur.target[kls];
+  if (!kode || !s.puncak || s.tahapan) return null;
+  const urut = (k) => G.tingkat.findIndex((t) => t.kode === k);
+  const iT = urut(kode), iP = s.puncak.tamat ? G.tingkat.length : urut(s.puncak.tingkat);
+  if (iT < 0 || iP < 0) return null;
+  const st = iP >= iT + 2 ? "atas" : iP >= iT ? "sesuai" : "kejar";
+  return { st, kelas: kls, target: rpMateriKode(kode) };
+}
+
+function rpAngka(s) {
+  const P = s.pertemuan || [], hadir = P.filter((p) => p.hadir).length;
+  const kelas = P.reduce((a, p) => a + (p.kelas || 0), 0), mandiri = P.reduce((a, p) => a + (p.mandiri || 0), 0);
+  const lewat = (s.jalan || []).reduce((a, m) => a + m.level.filter((l) => l.st === "d").length, 0);
+  const n = (s.jawab && s.jawab.n) || 0, benar = (s.jawab && s.jawab.benar) || 0;
+  return { hadir, nPert: P.length, pHadir: P.length ? Math.round(hadir * 100 / P.length) : null, kelas, mandiri, lewat, n, benar,
+    pBenar: n ? Math.round(benar * 100 / n) : null };
+}
+
+// Urutan umum sebuah posisi (indeks tingkat × 100 + level), untuk membandingkan posisi.
+const rpOrd = (t, l) => { const i = G.tingkat.findIndex((x) => x.kode === t); return i < 0 ? null : i * 100 + (+l || 0); };
+// Level tes klaster yang belum dikuasai dan SUDAH diulang: posisi sekarang dikembalikan ke level itu atau sebelumnya,
+// padahal puncak semester ini sudah melewatinya (hasil Terapkan di Rekomendasi Semester). Keputusan guru "Tetap"
+// tidak tersimpan, jadi sebelum Terapkan rapor menulis "Posisi tetap · perlu diperkuat", sesuai posisi sebenarnya.
+function rpUlang(s, tes) {
+  if (!tes || !tes.ikut || !tes.lemah || !s.posisi || s.posisi.selesai || !s.puncak) return null;
+  const L = tes.lemah, oL = rpOrd(L.tingkat, L.level), oP = rpOrd(s.posisi.tingkat, s.posisi.level);
+  const oPuncak = s.puncak.tamat ? Infinity : rpOrd(s.puncak.tingkat, s.puncak.level);
+  if (oL == null || oP == null || oPuncak == null || !(oP <= oL && oPuncak > oL)) return null;
+  return { tingkat: L.tingkat, level: L.level, teks: `${rpMateriKode(L.tingkat)} level ${L.level}`,
+    mulai: `${rpMateriKode(s.posisi.tingkat)} level ${s.posisi.level}` };
+}
+// Siswa yang masih disarankan kembali tetapi posisinya belum dipindah (belum Terapkan).
+const rpBelumTerapkan = (s, tes) => !!(tes && tes.ikut && ["kembali", "mulai"].includes(tes.saran) && !rpUlang(s, tes));
+
+function rpKeadaan(s, tes, atur) {
+  const b = { ...RAPOR_BATAS, ...((atur && atur.batas) || {}) }, a = rpAngka(s), pt = rpPatokan(s, atur);
+  if (rpUlang(s, tes)) return "F";
+  if (a.nPert >= 3 && a.pHadir < b.hadir) return "E";
+  if (pt && pt.st === "kejar") return "C";
+  if (a.n >= 30 && a.pBenar < b.benar) return "G";
+  if (pt && pt.st === "atas") return "A";
+  if (a.mandiri >= b.mandiri) return "D";
+  return "B";
+}
+
+function rpIsiKalimat(kode, s, tes) {
+  const t = (RAPOR_BANK[kode[0]] || [])[+kode[1] - 1] || "";
+  const ul = rpUlang(s, tes) || (tes && tes.lemah ? { teks: `${rpMateriKode(tes.lemah.tingkat)} level ${tes.lemah.level}` } : null);
+  const p = s.posisi;
+  return t.replace(/\{nama\}/g, rpPanggil(s.nama))
+    .replace(/\{level_sekarang\}/g, p ? `${rpMateri(p.nama_tingkat)} level ${p.level}` : "level berikutnya")
+    .replace(/\{materi_berikut\}/g, (s.berikut && s.berikut[0]) ? rpMateri(s.berikut[0].nama) : "materi berikutnya")
+    .replace(/\{level_ulang\}/g, ul ? ul.teks : "materi yang belum lancar");
+}
+
+/* ---------- keadaan halaman ---------- */
+const RP = { data: null, siswa: [], auto: {}, pilih: {}, cakupan: "kelompok", nilai: "" };
+
+function rpPilihan() {
+  const sel = $("rp-pilih"); if (!sel) return;
+  const lama = sel.value;
+  if ($("rp-cakupan").value === "kelompok") {
+    const L = PERAN === "admin"
+      ? [...new Set([...$("pil-kelas").options].map((o) => o.value).filter((v) => v && v !== "-").concat((RM || []).map((r) => r.kelompok)))]
+      : (G.kelompok || []).slice();
+    L.sort((x, y) => x.localeCompare(y, "id", { numeric: true }));
+    sel.innerHTML = L.map((k) => `<option>${esc(k)}</option>`).join("");
+    sel.value = L.includes(lama) ? lama : (L.includes(pilKel()) ? pilKel() : (L[0] || ""));
+  } else {
+    const L = [...new Set((RM || []).map((r) => r.kelas).filter(Boolean))].sort((x, y) => x.localeCompare(y, "id", { numeric: true }));
+    sel.innerHTML = L.length ? L.map((k) => `<option>${esc(k)}</option>`).join("") : '<option value="">Muat Rekomendasi dulu</option>';
+    sel.value = L.includes(lama) ? lama : (L[0] || "");
+  }
+}
+
+async function rpMuat() {
+  const nilai = $("rp-pilih").value, cak = $("rp-cakupan").value;
+  if (!nilai) return toast("Pilih kelompok atau kelas.");
+  $("rp-isi").innerHTML = '<p class="redup">Memuat data rapor…</p>'; $("rp-unduh").disabled = true;
+  try {
+    if (!RM) RM = await rpc("mtd_klaster_rekomendasi", { p_pin: PIN });
+    RP.data = await rpc("mtd_rapor_data", { p_pin: PIN, p_kelompok: cak === "kelompok" ? nilai : null, p_kelas: cak === "kelas" ? nilai : null });
+  } catch (e) { $("rp-isi").innerHTML = `<p class="pesan buruk">${esc(e.message)}</p>`; return; }
+  RP.cakupan = cak; RP.nilai = nilai;
+  RP.siswa = (RP.data.siswa || []).slice().sort((a, b) => (a.kelompok || "").localeCompare(b.kelompok || "", "id", { numeric: true }) || a.nama.localeCompare(b.nama, "id"));
+  // Variasi kalimat bergiliran menurut urutan siswa di kelompoknya (teman sekelompok tidak sama persis).
+  const giliran = {};
+  RP.siswa.forEach((s) => {
+    const kd = rpKeadaan(s, rpTes(s.nisn), RP.data.atur);
+    const kunci = s.kelompok + kd; giliran[kunci] = (giliran[kunci] || 0) + 1;
+    RP.auto[s.nisn] = kd + (((giliran[kunci] - 1) % 5) + 1);
+    RP.pilih[s.nisn] = s.catatan || null;
+  });
+  rpGambar(); rpGambarAtur();
+}
+
+const rpKode = (s) => RP.pilih[s.nisn] || RP.auto[s.nisn];
+
+function rpGambar() {
+  const L = RP.siswa;
+  if (!L.length) { $("rp-isi").innerHTML = '<p class="redup">Tidak ada siswa Matdas untuk pilihan ini.</p>'; return; }
+  const opsiCatatan = (s) => {
+    const auto = RP.auto[s.nisn];
+    return `<option value="">Otomatis (${esc(RAPOR_KEADAAN[auto[0]])} ${auto[1]})</option>` + RAPOR_URUT.map((k) =>
+      `<optgroup label="${esc(RAPOR_KEADAAN[k])}">${RAPOR_BANK[k].map((t, i) => `<option value="${k}${i + 1}">${k}${i + 1}. ${esc(rpIsiKalimat(k + (i + 1), s, rpTes(s.nisn)).slice(0, 70))}…</option>`).join("")}</optgroup>`).join("");
+  };
+  const tanpaTes = L.filter((s) => { const t = rpTes(s.nisn); return !t || !t.ikut; }).length;
+  const belum = L.filter((s) => rpBelumTerapkan(s, rpTes(s.nisn))).length;
+  $("rp-isi").innerHTML = `<p class="kecil redup" style="margin:var(--j2) 0">${L.length} siswa · ${L.filter((s) => RP.pilih[s.nisn]).length} catatan dipilih guru, sisanya otomatis`
+    + `${tanpaTes ? ` · <b>${tanpaTes} siswa belum ikut tes klaster</b> (bagian asesmen di rapornya ditulis "belum mengikuti")` : ""}.</p>`
+    + (belum ? `<p class="pesan" style="margin:var(--j2) 0">${belum} siswa masih <b>disarankan kembali</b> di Rekomendasi Semester tetapi posisinya belum dipindah. Rapor mereka menulis "Posisi tetap · perlu diperkuat". Bila guru memutuskan siswa mengulang, Terapkan dulu di atas, lalu tekan Tampilkan siswa lagi.</p>` : "")
+    + `<div class="gulir"><table class="tabel" id="t-rapor" data-beku="2"><thead><tr><th>No</th><th>Nama</th><th>Kelompok</th><th>Posisi semester genap</th><th>Catatan guru di rapor</th><th></th></tr></thead><tbody>${L.map((s, i) => {
+      const kd = rpKode(s);
+      return `<tr><td>${i + 1}</td><td><b>${esc(s.nama)}</b><br><span class="kecil redup">${esc(s.kelas)} · ${esc(s.nisn)}</span></td><td>${esc(s.kelompok)}</td>
+        <td>${s.posisi ? esc(`${rpMateri(s.posisi.nama_tingkat)} · level ${s.posisi.level}`) : '<span class="redup">belum mulai</span>'}</td>
+        <td style="min-width:320px"><select data-rpc="${esc(s.nisn)}" aria-label="Catatan guru ${esc(s.nama)}" style="max-width:100%">${opsiCatatan(s)}</select>
+          <div class="kecil" style="margin-top:4px">“${esc(rpIsiKalimat(kd, s, rpTes(s.nisn)))}”</div></td>
+        <td><button class="garis kecil" data-rpu="${esc(s.nisn)}" title="Unduh rapor siswa ini saja">Unduh</button></td></tr>`;
+    }).join("")}</tbody></table></div>`;
+  $("t-rapor").querySelectorAll("[data-rpc]").forEach((sel) => {
+    sel.value = RP.pilih[sel.dataset.rpc] || "";
+    sel.onchange = async () => {
+      const n = sel.dataset.rpc, kode = sel.value || null, lama = RP.pilih[n];
+      RP.pilih[n] = kode; rpGambar();
+      try { await rpc("mtd_rapor_catatan_simpan", { p_pin: PIN, p_pilih: [{ nisn: n, kode }] }); toast(kode ? "Catatan guru tersimpan." : "Catatan kembali otomatis."); }
+      catch (e) { RP.pilih[n] = lama; rpGambar(); toast("Gagal menyimpan catatan: " + e.message); }
+    };
+  });
+  $("t-rapor").querySelectorAll("[data-rpu]").forEach((b) => b.onclick = () => rpUnduh(b, RP.siswa.filter((s) => s.nisn === b.dataset.rpu)));
+  $("rp-unduh").disabled = false;
+}
+
+/* ---------- pengaturan rapor (admin): target kelas + batas pemilih catatan ---------- */
+function rpGambarAtur() {
+  const box = $("rp-atur"); if (!box) return;
+  box.classList.toggle("hidden", PERAN !== "admin");
+  if (PERAN !== "admin") return;
+  // Pengaturan tersimpan ikut data rapor; sebelum dimuat jangan ditampilkan (Simpan bisa menimpa target dengan kosong).
+  if (!RP.data) { $("rp-atur-isi").innerHTML = '<p class="kecil redup">Tekan <b>Tampilkan siswa</b> dulu untuk memuat pengaturan yang tersimpan.</p>'; return; }
+  const a = RP.data.atur || {}, t = a.target || {}, b = { ...RAPOR_BATAS, ...(a.batas || {}) };
+  const opsi = (k) => `<option value="">— tanpa target —</option>` + G.tingkat.map((x) => `<option value="${esc(x.kode)}" ${t[k] === x.kode ? "selected" : ""}>${esc(x.kode)} · ${esc(rpMateri(x.nama))}</option>`).join("");
+  $("rp-atur-isi").innerHTML = `<p class="kecil redup" style="margin-top:0">Target = materi yang diharapkan sudah tuntas di akhir semester. Dipakai untuk patokan "di atas / sesuai target / perlu dikejar" di rapor (siswa bertahapan khusus tidak diberi patokan). Batas di bawah hanya untuk memilih catatan guru otomatis dan tidak dicetak di rapor.</p>
+    <div class="baris" style="flex-wrap:wrap;gap:var(--j3)">
+      ${["10", "11", "12"].map((k) => `<label class="kecil">Target kelompok MD${k}<br><select data-rpt="${k}" style="max-width:260px">${opsi(k)}</select></label>`).join("")}
+    </div>
+    <div class="baris" style="flex-wrap:wrap;gap:var(--j3);margin-top:var(--j3)">
+      <label class="kecil">Kehadiran kurang bila di bawah (%)<br><input type="number" min="0" max="100" id="rp-b-hadir" value="${b.hadir}" style="width:90px"></label>
+      <label class="kecil">Ketelitian bila benar di bawah (%)<br><input type="number" min="0" max="100" id="rp-b-benar" value="${b.benar}" style="width:90px"></label>
+      <label class="kecil">Rajin mandiri bila paling sedikit (menit)<br><input type="number" min="0" max="10000" id="rp-b-mandiri" value="${b.mandiri}" style="width:90px"></label>
+      <button class="kecil" id="rp-atur-simpan">Simpan pengaturan rapor</button>
+    </div>`;
+  $("rp-atur-simpan").onclick = async () => {
+    const v = { target: {}, batas: { hadir: +$("rp-b-hadir").value, benar: +$("rp-b-benar").value, mandiri: +$("rp-b-mandiri").value } };
+    document.querySelectorAll("[data-rpt]").forEach((s) => { v.target[s.dataset.rpt] = s.value || null; });
+    try {
+      RP.atur = await rpc("mtd_rapor_atur_simpan", { p_pin: PIN, p_v: v });
+      if (RP.data) { RP.data.atur = RP.atur; await rpMuat(); }
+      toast("Pengaturan rapor tersimpan.");
+    } catch (e) { toast("Gagal menyimpan: " + e.message); }
+  };
+}
+
+/* ---------- gambar kecil (kanvas → PNG) untuk Word ---------- */
+const RPW = { navy: "#1D2B4F", tinta: "#1A2233", tinta2: "#475066", tinta3: "#7B8497", garis: "#CDD3DE", garis2: "#E4E8EF", emas: "#C9970C", pucat: "#F2F4F8" };
+const RP_MM_PX = 96 / 25.4;
+function rpKanvas(wmm, hmm, gambar) {
+  const k = 12, c = document.createElement("canvas");
+  c.width = Math.round(wmm * k); c.height = Math.round(hmm * k);
+  const g = c.getContext("2d"); g.scale(k, k); g.textBaseline = "alphabetic"; gambar(g);
+  const b64 = c.toDataURL("image/png").split(",")[1], bin = atob(b64), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return { data: u8, w: Math.round(wmm * RP_MM_PX), h: Math.round(hmm * RP_MM_PX) };
+}
+function rpArsir(g, x, y, w, h) {
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.fillStyle = "#fff"; g.fillRect(x, y, w, h);
+  g.strokeStyle = RPW.navy; g.lineWidth = 0.32;
+  for (let t = -h; t < w + h; t += 0.95) { g.beginPath(); g.moveTo(x + t, y + h); g.lineTo(x + t + h, y); g.stroke(); }
+  g.restore();
+}
+function rpKotakGambar(g, x, y, s, st) {
+  if (st === "t") { g.fillStyle = RPW.navy; g.fillRect(x, y, s, s); }
+  else if (st === "d") { rpArsir(g, x, y, s, s); g.strokeStyle = RPW.navy; g.lineWidth = 0.25; g.strokeRect(x, y, s, s); }
+  else if (st === "s") { g.fillStyle = RPW.emas; g.fillRect(x, y, s, s); }
+  else { g.fillStyle = "#fff"; g.fillRect(x, y, s, s); g.strokeStyle = RPW.tinta3; g.lineWidth = 0.22; g.strokeRect(x + 0.1, y + 0.1, s - 0.2, s - 0.2); }
+}
+const rpImgKotak = (lv) => rpKanvas(Math.max(lv.length, 1) * 3.4, 2.8, (g) => lv.forEach((l, i) => rpKotakGambar(g, i * 3.4 + 0.1, 0.1, 2.6, l.st)));
+const rpImgTanda = (st) => rpKanvas(2.6, 2.6, (g) => rpKotakGambar(g, 0.1, 0.1, 2.4, st));
+function rpImgBar(p, rendah, lb = 22) {
+  return rpKanvas(lb, 1.8, (g) => {
+    g.fillStyle = RPW.garis2; g.fillRect(0, 0.2, lb, 1.4);
+    const w = Math.max(0, Math.min(1, p)) * lb;
+    if (w > 0) { if (rendah) { rpArsir(g, 0, 0.2, w, 1.4); g.strokeStyle = RPW.navy; g.lineWidth = 0.2; g.strokeRect(0.1, 0.3, w - 0.2, 1.2); } else { g.fillStyle = RPW.navy; g.fillRect(0, 0.2, w, 1.4); } }
+  });
+}
+function rpTeksBungkus(g, teks, maks) {
+  const kata = String(teks).split(/\s+/), baris = []; let b = "";
+  for (const w of kata) { const c = b ? b + " " + w : w; if (g.measureText(c).width <= maks || !b) b = c; else { baris.push(b); b = w; } }
+  if (b) baris.push(b);
+  if (baris.length > 2) { baris.length = 2; while (g.measureText(baris[1] + "…").width > maks && baris[1].length > 1) baris[1] = baris[1].slice(0, -1); baris[1] += "…"; }
+  return baris;
+}
+// Garis perjalanan materi: item = { nama, sub, jenis: "selesai" | "kini" | "nanti", label }
+function rpImgJalan(items) {
+  const W = 192, H = 17, n = Math.max(items.length, 1), kol = W / n, cy = 4.2, r = 3.1;
+  return rpKanvas(W, H, (g) => {
+    items.forEach((it, i) => {
+      const cx = kol * i + kol / 2;
+      if (i > 0) {
+        const x0 = kol * (i - 1) + kol / 2;
+        g.save(); g.strokeStyle = it.jenis === "nanti" ? RPW.tinta3 : RPW.navy; g.lineWidth = it.jenis === "nanti" ? 0.45 : 0.7;
+        if (it.jenis === "nanti") g.setLineDash([1.2, 1]);
+        g.beginPath(); g.moveTo(x0 + r + 0.6, cy); g.lineTo(cx - r - 0.6, cy); g.stroke(); g.restore();
+      }
+      g.save();
+      if (it.jenis === "selesai") {
+        g.fillStyle = RPW.navy; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = "#fff"; g.lineWidth = 0.7; g.lineCap = "round"; g.lineJoin = "round";
+        g.beginPath(); g.moveTo(cx - 1.4, cy + 0.1); g.lineTo(cx - 0.4, cy + 1.1); g.lineTo(cx + 1.5, cy - 1.2); g.stroke();
+      } else if (it.jenis === "kini") {
+        g.fillStyle = "#fff"; g.strokeStyle = RPW.emas; g.lineWidth = 0.55;
+        g.beginPath(); g.arc(cx, cy, r + 0.6, 0, Math.PI * 2); g.stroke();
+        g.beginPath(); g.arc(cx, cy, r - 0.2, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = RPW.navy; g.font = "bold 2.3px Arial"; g.textAlign = "center"; g.fillText(it.label || "", cx, cy + 0.8);
+      } else {
+        g.fillStyle = "#fff"; g.strokeStyle = RPW.tinta3; g.lineWidth = 0.35; g.setLineDash([0.8, 0.6]);
+        g.beginPath(); g.arc(cx, cy, r - 0.2, 0, Math.PI * 2); g.fill(); g.stroke(); g.setLineDash([]);
+        g.fillStyle = RPW.tinta3; g.font = "bold 2.3px Arial"; g.textAlign = "center"; g.fillText(it.label || "", cx, cy + 0.8);
+      }
+      g.restore();
+      g.textAlign = "center"; g.fillStyle = RPW.tinta; g.font = "bold 2.25px Arial";
+      const bs = rpTeksBungkus(g, it.nama, kol - 1.5);
+      bs.forEach((b, k) => g.fillText(b, cx, 10.2 + k * 2.6));
+      g.font = (it.jenis === "kini" ? "bold " : "") + "2.1px Arial"; g.fillStyle = it.jenis === "kini" ? RPW.tinta : RPW.tinta3;
+      g.fillText(it.sub || "", cx, 10.2 + bs.length * 2.6 + 0.4);
+    });
+  });
+}
+// Grafik menit per pertemuan: di kelas (biru penuh) + mandiri (arsir), bertumpuk.
+function rpImgGrafik(P) {
+  const W = 84, H = 30, ki = 6.5, ka = 1, at = 2, bw0 = 4;
+  const maks = Math.max(60, Math.ceil(Math.max(0, ...P.map((p) => (p.kelas || 0) + (p.mandiri || 0))) / 20) * 20);
+  return rpKanvas(W, H, (g) => {
+    const tg = H - at - bw0, lb = W - ki - ka, y = (v) => at + tg - v / maks * tg;
+    g.font = "1.9px Arial"; g.textAlign = "right"; g.fillStyle = RPW.tinta3;
+    for (let v = 0; v <= maks; v += maks > 120 ? 40 : 20) {
+      g.strokeStyle = RPW.garis2; g.lineWidth = 0.18; g.beginPath(); g.moveTo(ki, y(v)); g.lineTo(W - ka, y(v)); g.stroke();
+      g.fillText(String(v), ki - 1, y(v) + 0.7);
+    }
+    if (!P.length) { g.textAlign = "center"; g.font = "2.2px Arial"; g.fillText("Belum ada pertemuan tercatat", ki + lb / 2, at + tg / 2); return; }
+    const kol = lb / P.length, bw = Math.min(kol * 0.6, 7);
+    P.forEach((p, i) => {
+      const x = ki + i * kol + (kol - bw) / 2, s = p.kelas || 0, m = p.mandiri || 0;
+      if (s > 0) { g.fillStyle = RPW.navy; g.fillRect(x, y(s), bw, y(0) - y(s)); }
+      if (m > 0) { const top = y(s + m); rpArsir(g, x, top, bw, y(s) - top); g.strokeStyle = RPW.navy; g.lineWidth = 0.2; g.strokeRect(x, top, bw, y(s) - top); }
+      g.fillStyle = RPW.tinta3; g.textAlign = "center"; g.font = "1.9px Arial"; g.fillText(String(i + 1), x + bw / 2, H - 1.4);
+    });
+  });
+}
+function rpImgHadir(P) {
+  const s = 3.1, j = 0.7;
+  return rpKanvas(Math.max(P.length, 1) * (s + j), 3.3, (g) => P.forEach((p, i) => {
+    const x = i * (s + j) + 0.1;
+    if (p.hadir) { g.fillStyle = RPW.navy; g.fillRect(x, 0.1, s, s); }
+    else { g.fillStyle = "#fff"; g.fillRect(x, 0.1, s, s); g.strokeStyle = RPW.tinta; g.lineWidth = 0.25; g.strokeRect(x + 0.12, 0.22, s - 0.24, s - 0.24);
+      g.beginPath(); g.moveTo(x + 0.8, 0.9); g.lineTo(x + s - 0.8, s - 0.6); g.moveTo(x + s - 0.8, 0.9); g.lineTo(x + 0.8, s - 0.6); g.stroke(); }
+  }));
+}
+
+/* ---------- susun isi satu rapor (teks + angka) ---------- */
+function rpSusun(s, tes, atur, opsi) {
+  const a = rpAngka(s), kd = rpKode(s), keadaan = kd[0], pt = rpPatokan(s, atur);
+  const jalan = s.jalan || [], aw = s.awal, pc = s.puncak;
+  // Kalimat utama
+  let kalimat;
+  if (!pc) kalimat = [["Belum ada latihan Matdas yang tercatat semester ini."]];
+  else if (pc.tamat) kalimat = [["Dimulai dari "], [rpMateri(aw ? aw.nama_tingkat : ""), 1], [", kini sudah "], ["menamatkan seluruh tahapan", 1], ["."]];
+  else if (aw && aw.tingkat === pc.tingkat) kalimat = [["Dimulai dari "], [`${rpMateri(aw.nama_tingkat)} level ${aw.level}`, 1], [", kini sudah sampai "], [`level ${pc.level}`, 1], ["."]];
+  else kalimat = [["Dimulai dari "], [rpMateri(aw ? aw.nama_tingkat : pc.nama_tingkat), 1], [", kini sudah sampai "], [`${rpMateri(pc.nama_tingkat)} level ${pc.level}`, 1], ["."]];
+  const pil = pt ? { atas: `Di atas target kelas ${pt.kelas}`, sesuai: `Sesuai target kelas ${pt.kelas}`, kejar: "Perlu dikejar" }[pt.st] : null;
+  const nTuntasMateri = jalan.filter((m) => m.level.length && m.level.every((l) => l.st === "t" || l.st === "d")).length;
+  const ket = pt ? `Target kelas ${pt.kelas} semester ini: tuntas ${pt.target}.` + (pt.st === "atas" ? ` ${rpPanggil(s.nama)} sudah melangkah lebih jauh.` : pt.st === "kejar" ? " Masih ada materi yang perlu dikejar di semester genap." : "")
+    : pc ? `Semester ini berlatih di ${jalan.length} materi; ${nTuntasMateri} materi sudah dilalui seluruh levelnya.` + (s.tahapan ? " Latihan mengikuti tahapan khusus yang disusun guru." : "")
+    : "";
+  // Garis perjalanan (maks 8 titik)
+  const berikut = (s.berikut || []).slice(0, 2);
+  const titik = jalan.map((m) => {
+    const kini = m.level.some((l) => l.st === "s");
+    const semuaD = m.level.length && m.level.every((l) => l.st === "d");
+    return kini ? { nama: rpMateri(m.nama), sub: "sekarang di sini", jenis: "kini", label: "L" + (pc ? pc.level : "") }
+      : { nama: rpMateri(m.nama), sub: semuaD ? "lolos tes awal" : m.level.every((l) => l.st === "t" || l.st === "d") ? "tuntas" : "dilalui", jenis: "selesai" };
+  });
+  let jalanItem = titik.slice(), sisa = 8 - berikut.length;
+  if (jalanItem.length > sisa) { const k = jalanItem.length - (sisa - 1); jalanItem = [{ nama: `${k} materi sebelumnya`, sub: "sudah dilalui", jenis: "selesai" }].concat(jalanItem.slice(-(sisa - 1))); }
+  if (pc && pc.tamat) jalanItem.push({ nama: "Tahapan tamat", sub: "selesai", jenis: "selesai" });
+  berikut.forEach((b, i) => jalanItem.push({ nama: rpMateri(b.nama), sub: "berikutnya", jenis: "nanti", label: String(jalanItem.length + 1) }));
+  // Tabel materi (maks 8 baris)
+  let materi = jalan.map((m) => {
+    const t = m.level.filter((l) => l.st === "t").length, d = m.level.filter((l) => l.st === "d").length, n = m.level.length;
+    const st = m.level.some((l) => l.st === "s") ? "Sedang" : (t + d === n && n) ? (t ? "Tuntas" : "Lolos tes awal") : (t + d ? "Sebagian" : "Belum");
+    return { nama: rpMateri(m.nama), level: m.level, st, jml: `${t + d}/${n}` };
+  });
+  if (materi.length > 8) {
+    const lama = materi.slice(0, materi.length - 7), lv = lama.flatMap((m) => m.level);
+    materi = [{ nama: `${lama.length} materi sebelumnya`, level: [], st: "Tuntas", jml: `${lv.filter((l) => l.st === "t" || l.st === "d").length}/${lv.length}`, ringkas: true }].concat(materi.slice(-7));
+  }
+  // Pertemuan
+  const P = s.pertemuan || [];
+  const absen = P.map((p, i) => p.hadir ? null : i + 1).filter(Boolean);
+  const hadirTeks = !P.length ? "Belum ada pertemuan tercatat." : `Hadir ${a.hadir} dari ${P.length} pertemuan.` + (absen.length ? ` Tidak hadir: pertemuan ${absen.join(", ")}.` : " Selalu hadir.")
+    + (a.mandiri ? ` Latihan mandiri ${rpJamTeks(a.mandiri)}.` : "");
+  // Asesmen
+  let asesmen = null;
+  if (tes && tes.ikut) {
+    const lv = tes.level || [], tk = [...new Set(lv.map((g) => g.tingkat))];
+    const banyak = tk.length > 1;
+    const baris = lv.map((g) => ({ label: (banyak ? rpMateri(g.tingkat_nama).split(/\s+/).slice(0, 2).join(" ") + " " : "Level ") + (g.dari === g.sampai ? (banyak ? "L" : "") + g.dari : (banyak ? "L" : "") + g.dari + "–" + g.sampai),
+      benar: g.benar, n: g.n, kuasai: g.kuasai }));
+    const ul = rpUlang(s, tes), lemahList = lv.filter((g) => !g.kuasai).map((g) => `${rpMateri(g.tingkat_nama)} level ${g.dari}${g.sampai !== g.dari ? "–" + g.sampai : ""}`);
+    let kes;
+    if (!lemahList.length) kes = { judul: "Posisi tetap, tidak perlu mengulang", isi: "Semua level yang diujikan masih dikuasai." };
+    else if (ul) kes = { judul: `Mengulang mulai ${ul.mulai}`, isi: `Belum dikuasai: ${lemahList.slice(0, 3).join("; ")}${lemahList.length > 3 ? ` (+${lemahList.length - 3} lagi)` : ""}.` };
+    else kes = { judul: "Posisi tetap", isi: `Perlu diperkuat: ${lemahList.slice(0, 3).join("; ")}${lemahList.length > 3 ? ` (+${lemahList.length - 3} lagi)` : ""}. Bagian ini dilatih lagi saat dilalui.` };
+    const tgl = tes.tanggal ? new Date(tes.tanggal) : null;
+    asesmen = {
+      tanggal: tgl ? `${RP_HARI[tgl.getDay()]}, ${tgl.getDate()} ${RP_BULAN[tgl.getMonth()]} ${tgl.getFullYear()}` : "",
+      judulKlaster: `Tes materi awal (${tk.map((k) => rpMateri((lv.find((g) => g.tingkat === k) || {}).tingkat_nama)).join(", ")})`,
+      skor: `${lv.reduce((x, g) => x + g.benar, 0)}/${lv.reduce((x, g) => x + g.n, 0)}`, baris,
+      umum: tes.umum ? { skor: `${(tes.umum.materi || []).reduce((x, m) => x + m.benar, 0)}/${(tes.umum.materi || []).reduce((x, m) => x + m.n, 0)}`,
+        baris: (tes.umum.materi || []).map((m) => ({ label: rpUmumNama(m.materi), benar: m.benar, n: m.n, rendah: m.benar * 3 < m.n * 2 })) } : null,
+      kes,
+    };
+  }
+  // Yang perlu dilatih
+  const latih = (s.salah || []).map((x) => {
+    const j = (typeof JENIS !== "undefined" && JENIS[x.jenis]) || null;
+    return { judul: `${rpMateri(x.nama_tingkat)} level ${x.level}`, sub: x.ket || "",
+      isi: `${x.n_salah} dari ${x.n} jawaban belum tepat.` + (j && x.jenis !== "lain" ? ` Paling sering: ${j.label.toLowerCase()}.` : " Paling sering: salah hitung.") };
+  });
+  // Langkah semester genap
+  const p = s.posisi;
+  const mulai = !p ? "Menunggu penempatan guru" : p.selesai ? "Tahapan sudah tamat" : `${rpMateri(p.nama_tingkat)}, level ${p.level}`;
+  const mulaiKet = berikut.length ? `Berikutnya: ${berikut.map((b) => rpMateri(b.nama)).join(", ")}.` : (s.tahapan ? "Mengikuti tahapan khusus dari guru." : "");
+  const guruNama = (() => {
+    const L = s.guru || [];
+    if (opsi.ttdKosong || !L.length) return "";
+    return (G && G.nama && L.includes(G.nama)) ? G.nama : L[0];
+  })();
+  return { s, a, kd, keadaan, kalimat, pil, ket, jalanItem, materi, P, hadirTeks, asesmen, latih,
+    mulai, mulaiKet, saranSiswa: RAPOR_SARAN[keadaan] || RAPOR_SARAN.B, saranOrtu: keadaan === "E" ? RAPOR_ORTU_E : RAPOR_ORTU,
+    catatan: rpIsiKalimat(kd, s, tes), guruNama };
+}
+
+/* ---------- Word (.docx) ---------- */
+function rpMuatDocx() {
+  if (window.docx) return Promise.resolve(window.docx);
+  if (rpMuatDocx._p) return rpMuatDocx._p;
+  rpMuatDocx._p = new Promise((ok, gagal) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/docx@9.7.2/dist/index.iife.js";
+    sc.integrity = "sha384-d/s8hkHbY0IMCgyk/5wQzBC3N/Bj6wMxwUhpiOn47Sk0UxrxpGbjhbX1ryD9WMMT"; sc.crossOrigin = "anonymous";
+    sc.onload = () => window.docx ? ok(window.docx) : gagal(new Error("Pembuat Word gagal dimuat."));
+    sc.onerror = () => { rpMuatDocx._p = null; gagal(new Error("Pembuat Word gagal dimuat. Periksa sambungan internet.")); };
+    document.head.appendChild(sc);
+  });
+  return rpMuatDocx._p;
+}
+async function rpLogo() {
+  if (rpLogo._u8) return rpLogo._u8;
+  try { rpLogo._u8 = new Uint8Array(await (await fetch("assets/logo.png")).arrayBuffer()); } catch (e) { rpLogo._u8 = null; }
+  return rpLogo._u8;
+}
+
+async function rpBuatDocx(daftar, opsi) {
+  const docx = await rpMuatDocx(), logo = await rpLogo();
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, WidthType, AlignmentType, BorderStyle,
+          ShadingType, VerticalAlign, TableLayoutType, TabStopType, HeightRule } = docx;
+  const F = "Arial", NAVY = "1D2B4F", T1 = "1A2233", T2 = "475066", T3 = "7B8497", GR = "CDD3DE", GR2 = "E4E8EF", EMAS = "C9970C", PUCAT = "F2F4F8";
+  const W = 10941;   // lebar isi: 215 mm − 2 × 11 mm
+  const nol = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+  const tanpa = { top: nol, bottom: nol, left: nol, right: nol };
+  const garis = (c = GR, sz = 4) => ({ style: BorderStyle.SINGLE, size: sz, color: c });
+  const kotak = (c = GR, sz = 4) => ({ top: garis(c, sz), bottom: garis(c, sz), left: garis(c, sz), right: garis(c, sz) });
+  const run = (t, o = {}) => new TextRun({ text: String(t), font: F, size: o.size || 16, bold: o.bold, italics: o.italics, color: o.color || T1, allCaps: o.caps, characterSpacing: o.sp });
+  const par = (isi, o = {}) => new Paragraph({ alignment: o.align, keepLines: true,
+    spacing: { before: o.before || 0, after: o.after || 0, line: o.line || 240, lineRule: o.lineRule }, indent: o.indent, border: o.border, tabStops: o.tabs,
+    children: (Array.isArray(isi) ? isi : [isi]).filter(Boolean) });
+  const teks = (t, o = {}) => par(run(t, o), o);
+  const label = (t, o = {}) => teks(t, { size: 13, bold: true, color: T3, caps: true, sp: 10, ...o });
+  const img = (g, o = {}) => new ImageRun({ type: "png", data: g.data, transformation: { width: o.w || g.w, height: o.h || g.h } });
+  const sel = (isi, w, o = {}) => new TableCell({ width: { size: w, type: WidthType.DXA }, columnSpan: o.span, borders: o.borders || tanpa,
+    shading: o.shade ? { fill: o.shade, type: ShadingType.CLEAR, color: "auto" } : undefined, verticalAlign: o.v || VerticalAlign.TOP,
+    margins: { top: o.mt ?? 30, bottom: o.mb ?? 30, left: o.ml ?? 80, right: o.mr ?? 80 }, children: Array.isArray(isi) ? isi : [isi] });
+  const tabel = (lebar, baris, o = {}) => new Table({ width: { size: lebar.reduce((a, b) => a + b, 0), type: WidthType.DXA }, columnWidths: lebar,
+    layout: TableLayoutType.FIXED, borders: o.borders || { top: nol, bottom: nol, left: nol, right: nol, insideHorizontal: nol, insideVertical: nol }, rows: baris });
+  const baris = (sel2, o = {}) => new TableRow({ children: sel2, cantSplit: true, height: o.h ? { value: o.h, rule: HeightRule.ATLEAST } : undefined });
+  const jarak = (tw = 90) => new Paragraph({ spacing: { before: 0, after: 0, line: tw, lineRule: "exact" }, children: [run("", { size: 2 })] });
+  const judul = (t, kecil, lebar = W) => par([run(t, { size: 21, bold: true, color: NAVY }), ...(kecil ? [run("\t" + kecil, { size: 14, color: T3 })] : [])],
+    { border: { left: { style: BorderStyle.SINGLE, size: 18, color: EMAS, space: 4 } }, indent: { left: 90 }, after: 50, tabs: [{ type: TabStopType.RIGHT, position: lebar - 120 }] });
+  const kotakT = { t: rpImgTanda("t"), d: rpImgTanda("d"), s: rpImgTanda("s"), b: rpImgTanda("b") };
+  const legenda = (L) => par(L.flatMap(([st, t], i) => [img(kotakT[st]), run(" " + t + (i < L.length - 1 ? "     " : ""), { size: 13, color: T2 })]), { before: 30 });
+  const bulet = (t) => par([run("•  ", { size: 15, color: NAVY, bold: true }), run(t, { size: 15 })], { indent: { left: 150, hanging: 150 }, after: 10 });
+
+  const GAP = 200;
+  function lembar(R) {
+    const s = R.s, d = RP.data, per = d.periode;
+    const ta = (per.nama || "").split(" ")[0], smt = /genap/i.test(per.nama) ? "Semester Genap" : "Semester Ganjil";
+    const out = [];
+    // Kop
+    out.push(tabel([900, 7641, 2400], [baris([
+      sel(logo ? par(new ImageRun({ type: "png", data: logo, transformation: { width: 48, height: 48 } })) : teks(""), 900, { v: VerticalAlign.CENTER, ml: 0, borders: { ...tanpa, bottom: { style: BorderStyle.DOUBLE, size: 6, color: NAVY } } }),
+      sel([teks("SMA PLUS MERDEKA SOREANG", { size: 15, bold: true, color: T2, sp: 30 }), teks("Rapor Perkembangan Matematika Dasar", { size: 34, bold: true, color: NAVY, before: 10 })], 7641,
+        { v: VerticalAlign.CENTER, borders: { ...tanpa, bottom: { style: BorderStyle.DOUBLE, size: 6, color: NAVY } } }),
+      sel([teks("TAHUN AJARAN", { size: 13, bold: true, color: T3, sp: 20, align: AlignmentType.RIGHT }), teks(ta, { size: 24, bold: true, color: NAVY, align: AlignmentType.RIGHT }),
+        teks(smt.toUpperCase(), { size: 13, bold: true, color: T3, sp: 20, align: AlignmentType.RIGHT })], 2400,
+        { v: VerticalAlign.CENTER, mr: 0, borders: { ...tanpa, left: garis(GR), bottom: { style: BorderStyle.DOUBLE, size: 6, color: NAVY } } }),
+    ])]));
+    out.push(jarak(150));
+    // Identitas
+    const idW = [4558, 2507, 1595, 2281];
+    out.push(tabel(idW, [baris([
+      sel([label("Nama siswa"), teks(s.nama, { size: 23, bold: true })], idW[0], { borders: kotak() }),
+      sel([label("NISN"), teks(s.nisn, { size: 19, bold: true })], idW[1], { borders: kotak() }),
+      sel([label("Kelas"), teks(s.kelas, { size: 19, bold: true })], idW[2], { borders: kotak() }),
+      sel([label("Kelompok Matdas"), teks(s.kelompok, { size: 19, bold: true })], idW[3], { borders: kotak() }),
+    ])]));
+    out.push(jarak(150));
+    // Perjalanan
+    out.push(judul("Perjalanan semester ini"));
+    const kal = par(R.kalimat.map(([t, em]) => run(t, { size: 22, bold: true, color: em ? NAVY : T1 })), { line: 250 });
+    const utamaBorder = { top: garis(), bottom: garis(), right: garis(), left: garis(NAVY, 24) };
+    out.push(tabel(R.pil ? [8041, 2900] : [W], [baris(R.pil ? [
+      sel([kal, ...(R.ket ? [teks(R.ket, { size: 15, color: T2, before: 30 })] : [])], 8041, { borders: { ...utamaBorder, right: nol }, ml: 140, mt: 60, mb: 60, v: VerticalAlign.CENTER }),
+      sel(par(run(R.pil, { size: 15, bold: true, color: NAVY }), { align: AlignmentType.CENTER, border: { top: garis(NAVY, 8), bottom: garis(NAVY, 8), left: garis(NAVY, 8), right: garis(NAVY, 8) } }), 2900,
+        { borders: { ...utamaBorder, left: nol }, v: VerticalAlign.CENTER }),
+    ] : [sel([kal, ...(R.ket ? [teks(R.ket, { size: 15, color: T2, before: 30 })] : [])], W, { borders: utamaBorder, ml: 140, mt: 60, mb: 60 })])]));
+    if (R.jalanItem.length) { out.push(jarak(80)); out.push(par(img(rpImgJalan(R.jalanItem)), { align: AlignmentType.CENTER })); }
+    out.push(jarak(110));
+    // Angka ringkas
+    const [jm, mn] = rpJam(R.a.kelas + R.a.mandiri);
+    const ubin = [
+      ["Level dituntaskan", [[String(s.n_tuntas || 0), 30]], R.a.lewat ? `+ ${R.a.lewat} level lolos tes awal` : "semester ini"],
+      ["Pertemuan diikuti", [[String(R.a.hadir), 30], [` / ${R.a.nPert}`, 18, T3]], R.a.pHadir == null ? "belum ada pertemuan" : `kehadiran ${R.a.pHadir}%`],
+      ["Waktu berlatih", jm ? [[String(jm), 30], [" jam ", 18, T3], [String(mn), 30], [" mnt", 18, T3]] : [[String(mn), 30], [" mnt", 18, T3]], R.a.mandiri ? `${rpJamTeks(R.a.mandiri)} latihan mandiri` : "di kelas"],
+      ["Jawaban benar", R.a.pBenar == null ? [["–", 30]] : [[String(R.a.pBenar), 30], ["%", 18, T3]], `dari ${R.a.n.toLocaleString("id-ID")} soal dikerjakan`],
+    ];
+    const uW = [2627, 144, 2627, 144, 2627, 144, 2628];
+    out.push(tabel(uW, [baris(ubin.flatMap((u, i) => {
+      const c = sel([label(u[0]), par(u[1].map(([t, sz, c2]) => run(t, { size: sz, bold: true, color: c2 || NAVY })), { line: 280 }), teks(u[2], { size: 14, color: T2 })], uW[i * 2], { borders: kotak(), ml: 120 });
+      return i < 3 ? [c, sel(teks(""), 144)] : [c];
+    }))]));
+    out.push(jarak(GAP));
+    // Dua kolom: materi | kesungguhan
+    const kiri = 5700, sela = 241, kanan = W - kiri - sela;
+    const mW = [2150, 1700, 1000, 750];   // = 5600 (+ margin sel)
+    const mBaris = [baris(["Materi", "Level", "Keadaan", "Tuntas"].map((h, i) => sel(teks(h, { size: 12, bold: true, color: T3, caps: true, sp: 10, align: i === 3 ? AlignmentType.RIGHT : undefined }), mW[i],
+      { borders: { ...tanpa, bottom: garis() }, ml: 40, mr: 40, mt: 0, mb: 40 })))];
+    R.materi.forEach((m) => mBaris.push(baris([
+      sel(teks(m.nama, { size: 15, bold: true }), mW[0], { borders: { ...tanpa, bottom: garis(GR2) }, ml: 40, mr: 40, v: VerticalAlign.CENTER }),
+      sel(m.level.length ? par(img(rpImgKotak(m.level))) : teks("…", { size: 15, color: T3 }), mW[1], { borders: { ...tanpa, bottom: garis(GR2) }, ml: 40, mr: 40, v: VerticalAlign.CENTER }),
+      sel(teks((m.st === "Sedang" ? "● " : "") + m.st, { size: 13, bold: true, color: m.st === "Lolos tes awal" ? T2 : T1 }), mW[2], { borders: { ...tanpa, bottom: garis(GR2) }, ml: 40, mr: 40, v: VerticalAlign.CENTER }),
+      sel(teks(m.jml, { size: 14, color: T2, align: AlignmentType.RIGHT }), mW[3], { borders: { ...tanpa, bottom: garis(GR2) }, ml: 40, mr: 40, v: VerticalAlign.CENTER }),
+    ])));
+    if (!R.materi.length) mBaris.push(baris([sel(teks("Belum ada materi yang dilalui semester ini.", { size: 15, color: T2 }), mW.reduce((a, b) => a + b, 0), { span: 4, ml: 40 })]));
+    const isiKiri = [judul("Materi yang dikuasai", "1 kotak = 1 level", kiri), tabel(mW, mBaris),
+      legenda([["t", "Dituntaskan"], ["d", "Lolos tes awal"], ["s", "Sedang dikerjakan"], ["b", "Belum"]])];
+    const isiKanan = [judul("Kesungguhan berlatih", "menit per pertemuan", kanan),
+      par([img(kotakT.t), run(" Di kelas (sesi Matdas)     ", { size: 13, color: T2 }), img(kotakT.d), run(" Latihan mandiri", { size: 13, color: T2 })], { after: 30 }),
+      par(img(rpImgGrafik(R.P))),
+      par([...(R.P.length ? [img(rpImgHadir(R.P)), run("   ", { size: 14 })] : [])], { before: 40 }),
+      teks(R.hadirTeks, { size: 14, color: T2, before: 20 })];
+    out.push(tabel([kiri, sela, kanan], [baris([sel(isiKiri, kiri, { ml: 0, mr: 0, mt: 0, mb: 0 }), sel(teks(""), sela), sel(isiKanan, kanan, { ml: 0, mr: 0, mt: 0, mb: 0 })])]));
+    out.push(jarak(GAP));
+    // Asesmen akhir semester
+    const tW = [3560, 130, 3560, 130, 3561], dalam = 3560 - 200;
+    const barisNilai = (L, c) => tabel(c ? [1450, 1300, 420, 190] : [1960, 980, 420], L.map((b) => baris([
+      sel(teks(b.label, { size: 13, color: T2 }), c ? 1450 : 1960, { ml: 0, mr: 40, mt: 6, mb: 6, v: VerticalAlign.CENTER }),
+      sel(par(img(rpImgBar(b.n ? b.benar / b.n : 0, c ? !b.kuasai : b.rendah, c ? 22 : 16))), c ? 1300 : 980, { ml: 0, mr: 0, mt: 6, mb: 6, v: VerticalAlign.CENTER }),
+      sel(teks(`${b.benar}/${b.n}`, { size: 13, bold: true, align: AlignmentType.RIGHT }), 420, { ml: 20, mr: 0, mt: 6, mb: 6, v: VerticalAlign.CENTER }),
+      ...(c ? [sel(teks(b.kuasai ? "✓" : "", { size: 14, bold: true, color: NAVY, align: AlignmentType.RIGHT }), 190, { ml: 0, mr: 0, mt: 6, mb: 6, v: VerticalAlign.CENTER })] : []),
+    ])));
+    const kartuJudul = (t, skor) => par([run(t, { size: 15, bold: true }), ...(skor ? [run("\t" + skor, { size: 20, bold: true, color: NAVY })] : [])],
+      { tabs: [{ type: TabStopType.RIGHT, position: dalam }], after: 30 });
+    const As = R.asesmen;
+    out.push(judul("Hasil asesmen akhir semester", As ? `Tes klaster Matdas, ${As.tanggal}` : "Tes klaster Matdas"));
+    let kartu;
+    if (As) {
+      kartu = [
+        sel([kartuJudul(As.judulKlaster, As.skor), barisNilai(As.baris, true), teks("✓ dikuasai = benar paling sedikit 2/3 soal level itu", { size: 12, color: T2, before: 30 })], tW[0], { borders: kotak(), ml: 100, mr: 100, mt: 50, mb: 50 }),
+        sel(teks(""), tW[1]),
+        sel(As.umum ? [kartuJudul("Tes Umum berhitung", As.umum.skor), barisNilai(As.umum.baris, false), teks("Arsir = perlu latihan tambahan", { size: 12, color: T2, before: 30 })]
+          : [kartuJudul("Tes Umum berhitung"), teks("Belum mengerjakan Tes Umum.", { size: 14, color: T2 })], tW[2], { borders: kotak(), ml: 100, mr: 100, mt: 50, mb: 50 }),
+        sel(teks(""), tW[3]),
+        sel([label("Kesimpulan dari asesmen"), teks(As.kes.judul, { size: 20, bold: true, color: NAVY, before: 30 }), teks(As.kes.isi, { size: 14, before: 40 }),
+          teks("Posisi semester genap ditinjau guru dari hasil ini.", { size: 12, color: T2, before: 50 })], tW[4], { borders: kotak(NAVY, 10), shade: PUCAT, ml: 120, mr: 100, mt: 60, mb: 50 }),
+      ];
+    } else {
+      kartu = [sel([teks("Belum mengikuti tes klaster akhir semester.", { size: 17, bold: true, color: NAVY }),
+        teks("Hasil asesmen dapat dilihat guru setelah tes susulan dikerjakan. Posisi semester genap mengikuti posisi latihan terakhir.", { size: 14, color: T2, before: 30 })],
+        W, { span: 5, borders: kotak(NAVY, 10), shade: PUCAT, ml: 140, mt: 60, mb: 60 })];
+    }
+    out.push(tabel(tW, [baris(kartu)]));
+    out.push(jarak(GAP));
+    // Yang perlu dilatih
+    out.push(judul("Yang masih perlu dilatih", "dari kesalahan yang paling sering muncul"));
+    const L3 = R.latih.length ? R.latih : [{ judul: "Tidak ada kesalahan berulang", sub: "", isi: "Pertahankan ketelitian saat berlatih." }];
+    const lW = [3600, 70, 3600, 70, 3601];
+    out.push(tabel(lW, [baris([0, 1, 2].flatMap((i) => {
+      const x = L3[i];
+      const c = sel(x ? [par([run(x.judul, { size: 16, bold: true }), ...(x.sub ? [run("  ·  " + x.sub, { size: 13, color: T3 })] : [])]), teks(x.isi, { size: 14, before: 20 })] : teks(""), lW[i * 2],
+        { borders: x ? { ...tanpa, left: garis(GR, 16) } : tanpa, ml: 130, mt: 10, mb: 10 });
+      return i < 2 ? [c, sel(teks(""), lW[i * 2 + 1])] : [c];
+    }))]));
+    out.push(jarak(GAP));
+    // Langkah semester genap
+    out.push(judul("Langkah semester genap"));
+    out.push(tabel(tW, [baris([
+      sel([label("Mulai dari"), teks(R.mulai, { size: 20, bold: true, color: NAVY, before: 20 }), ...(R.mulaiKet ? [teks(R.mulaiKet, { size: 14, before: 30 })] : [])], tW[0], { borders: kotak(NAVY, 10), shade: PUCAT, ml: 120, mt: 60, mb: 60 }),
+      sel(teks(""), tW[1]),
+      sel([label(`Untuk ${rpPanggil(s.nama)}`, { after: 20 }), ...R.saranSiswa.map(bulet)], tW[2], { borders: kotak(), ml: 120, mt: 60, mb: 60 }),
+      sel(teks(""), tW[3]),
+      sel([label("Untuk orang tua", { after: 20 }), ...R.saranOrtu.map(bulet)], tW[4], { borders: kotak(), ml: 120, mt: 60, mb: 60 }),
+    ])]));
+    out.push(par([run(`“${R.catatan}”`, { size: 17, italics: true }), run("   Catatan guru Matematika Dasar", { size: 13, color: T3 })],
+      { border: { left: { style: BorderStyle.SINGLE, size: 24, color: EMAS, space: 6 } }, indent: { left: 120 }, before: 110 }));
+    out.push(jarak(110));
+    out.push(par([run("Level", { size: 13, bold: true }), run(": tahap latihan dari mudah ke sulit.  ", { size: 13, color: T2 }), run("Tuntas", { size: 13, bold: true }),
+      run(": selesai lewat latihan di aplikasi.  ", { size: 13, color: T2 }), run("Lolos tes awal", { size: 13, bold: true }), run(": sudah dikuasai saat tes awal.  ", { size: 13, color: T2 }),
+      run("Tes klaster", { size: 13, bold: true }), run(": asesmen akhir semester.", { size: 13, color: T2 })], { border: { top: garis(GR2, 4) }, before: 40 }));
+    // Tanda tangan
+    const tt = [5470, 5471];
+    out.push(tabel(tt, [
+      baris([sel(teks(""), tt[0]), sel(teks(`${opsi.tempat}, ${rpTgl(opsi.tanggal)}`, { size: 15, color: T2, align: AlignmentType.CENTER }), tt[1], { mt: 100 })]),
+      baris([sel(teks("Orang tua / wali", { size: 15, color: T2, align: AlignmentType.CENTER }), tt[0]), sel(teks("Guru Matematika Dasar", { size: 15, color: T2, align: AlignmentType.CENTER }), tt[1])]),
+      baris([sel(teks(""), tt[0]), sel(teks(""), tt[1])], { h: 900 }),
+      baris([sel(teks("..............................................", { size: 15, align: AlignmentType.CENTER }), tt[0]),
+        sel(teks(R.guruNama || "..............................................", { size: 15, bold: !!R.guruNama, align: AlignmentType.CENTER }), tt[1])]),
+    ]));
+    out.push(par([run(`Data dari aplikasi Matematika Dasar, ${rpTgl(per.dari)} – ${rpTgl(opsi.tanggal)}`, { size: 12, color: T3 }), run("\tSMA Plus Merdeka Soreang", { size: 12, color: T3 })],
+      { border: { top: garis(GR2, 4) }, before: 90, tabs: [{ type: TabStopType.RIGHT, position: W }] }));
+    return out;
+  }
+
+  const sections = daftar.map((s) => ({
+    properties: { page: { size: { width: 12189, height: 18709 }, margin: { top: 420, bottom: 300, left: 624, right: 624, header: 0, footer: 0 } } },
+    children: lembar(rpSusun(s, rpTes(s.nisn), RP.data.atur, opsi)),
+  }));
+  const doc = new Document({ creator: "SMA Plus Merdeka Soreang", title: "Rapor Matematika Dasar",
+    styles: { default: { document: { run: { font: F, size: 16 }, paragraph: { spacing: { before: 0, after: 0 } } } } }, sections });
+  return Packer.toBlob(doc);
+}
+
+async function rpUnduh(tombol, daftar) {
+  if (!RP.data || !daftar.length) return toast("Tampilkan siswa lebih dulu.");
+  const tgl = $("rp-tgl").value || new Date().toISOString().slice(0, 10);
+  const opsi = { tanggal: tgl, tempat: "Soreang", ttdKosong: $("rp-ttd").checked };
+  const lama = tombol.textContent; tombol.disabled = true; tombol.textContent = "Menyiapkan…";
+  try {
+    const blob = await rpBuatDocx(daftar, opsi);
+    const nama = daftar.length === 1 ? `Rapor_Matdas_${potongNama(daftar[0].nama)}.docx` : `Rapor_Matdas_${potongNama(RP.nilai)}_${tglBerkas()}.docx`;
+    await simpanBerkas(blob, nama);
+    if (SIMPAN_TERAKHIR !== "batal") toast(`Rapor diunduh: ${nama} (${daftar.length} siswa)`);
+  } catch (e) { console.error(e); toast("Gagal menyusun rapor: " + e.message); }
+  finally { tombol.disabled = false; tombol.textContent = lama; }
+}
+
+/* ---------- pasang ---------- */
+(function rpPasang() {
+  if (!$("rp-kartu")) return;
+  $("rp-tgl").value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  $("rp-cakupan").onchange = () => rpPilihan();
+  $("rp-muat").onclick = () => rpMuat();
+  $("rp-unduh").onclick = (ev) => rpUnduh(ev.currentTarget, RP.siswa);
+  $("rp-atur").addEventListener("toggle", () => { if ($("rp-atur").open) rpGambarAtur(); });
+  // Isi pilihan saat subtab Rekomendasi Semester dibuka (G & RM sudah ada).
+  document.querySelectorAll('.subtab [data-sub="rekom"]').forEach((b) => b.addEventListener("click", () => setTimeout(() => { rpPilihan(); rpGambarAtur(); }, 0)));
+  rpMuatDocx.siap = () => rpMuatDocx().catch(() => {});
+  $("rp-unduh").addEventListener("pointerover", rpMuatDocx.siap, { passive: true });
+})();

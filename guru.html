@@ -926,6 +926,21 @@ body.lihat .ubah { display: none !important; }
             <button id="rm-terapkan">Terapkan posisi terpilih</button></div>
           <p class="redup kecil">Terapkan memindahkan posisi resmi siswa (sesi kelompok). Tahapan siswa tidak berubah. Bila level saran tidak ada di tahapan siswa, siswa berlatih menurut urutan umum sampai masuk lagi ke tahapannya. Sesi Matdas siswa yang sedang berjalan ditutup.</p>
         </div>
+        <!-- Rapor per siswa untuk siswa & orang tua (1 Des 2026), logika di assets/rapor.js -->
+        <div class="kartu" id="rp-kartu"><h2>Rapor per siswa</h2>
+          <p class="redup kecil" style="margin-top:0">Rapor perkembangan Matematika Dasar untuk siswa dan orang tua: satu lembar Folio (215 × 330 mm) per siswa dalam satu berkas Word, siap dicetak. Tinjau rekomendasi di atas dan <b>Terapkan</b> lebih dulu, karena kesimpulan asesmen dan "Mulai dari" di rapor mengikuti posisi siswa saat rapor diunduh. Catatan guru dipilih otomatis dari kalimat siap pakai; ganti per siswa bila perlu (pilihan langsung tersimpan).</p>
+          <div class="baris" style="flex-wrap:wrap">
+            <select id="rp-cakupan" style="max-width:200px" aria-label="Cakupan rapor"><option value="kelompok">Per kelompok Matdas</option><option value="kelas">Per kelas (rombel)</option></select>
+            <select id="rp-pilih" style="max-width:180px" aria-label="Kelompok atau kelas"></select>
+            <label class="kecil">Tanggal rapor <input type="date" id="rp-tgl"></label>
+            <label class="kecil" title="Nama guru tidak dicetak; ditulis tangan saat menandatangani"><input type="checkbox" id="rp-ttd"> nama guru ditulis tangan</label>
+            <button class="garis kecil" id="rp-muat">Tampilkan siswa</button>
+            <span class="tumbuh"></span>
+            <button class="btn-unduh utama" data-fmt="docx" id="rp-unduh" disabled title="Rapor semua siswa yang tampil, satu lembar Folio per siswa">Unduh rapor</button>
+          </div>
+          <div id="rp-isi"><p class="redup kecil">Pilih kelompok atau kelas, lalu tekan Tampilkan siswa.</p></div>
+          <details id="rp-atur" class="hidden" style="margin-top:var(--j3)"><summary class="kecil"><b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan</summary><div id="rp-atur-isi"></div></details>
+        </div>
       </div>
       <!-- Peringkat: sekolah / angkatan / kelompok, menurut periode -->
       <div id="pk-peringkat" class="hidden">
@@ -4142,6 +4157,7 @@ window.addEventListener("resize", () => { clearTimeout(ukurT); ukurT = setTimeou
 /* ----------------------------------------------------------- mulai */
 (() => { const p = ssGet(KUNCI_PIN, null); if (p) masuk(p, true); })();
 </script>
+<script src="assets/rapor.js?v=1"></script>
 <script>
 /* Tombol mata di kotak PIN (13 Okt 2026): ketuk untuk melihat PIN yang diketik, ketuk lagi untuk menyembunyikan.
    Berdiri sendiri (gaya disisipkan di sini) supaya sama di semua aplikasi. Kotak PIN ditandai data-lihat. */
