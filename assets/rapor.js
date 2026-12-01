@@ -266,7 +266,8 @@ function rpKotakGambar(g, x, y, s, st) {
   else if (st === "s") { g.fillStyle = RPW.emas; g.fillRect(x, y, s, s); }
   else { g.fillStyle = "#fff"; g.fillRect(x, y, s, s); g.strokeStyle = RPW.tinta3; g.lineWidth = 0.22; g.strokeRect(x + 0.1, y + 0.1, s - 0.2, s - 0.2); }
 }
-const rpImgKotak = (lv) => rpKanvas(Math.max(lv.length, 1) * 3.4, 2.8, (g) => lv.forEach((l, i) => rpKotakGambar(g, i * 3.4 + 0.1, 0.1, 2.6, l.st)));
+const rpImgKotak = (lv) => { const k = Math.min(3.4, 26 / Math.max(lv.length, 1)), s = k * 0.76;
+  return rpKanvas(Math.max(lv.length, 1) * k, s + 0.2, (g) => lv.forEach((l, i) => rpKotakGambar(g, i * k + 0.1, 0.1, s, l.st))); };
 const rpImgTanda = (st) => rpKanvas(2.6, 2.6, (g) => rpKotakGambar(g, 0.1, 0.1, 2.4, st));
 function rpImgBar(p, rendah, lb = 22) {
   return rpKanvas(lb, 1.8, (g) => {
@@ -284,7 +285,7 @@ function rpTeksBungkus(g, teks, maks) {
 }
 // Garis perjalanan materi: item = { nama, sub, jenis: "selesai" | "kini" | "nanti", label }
 function rpImgJalan(items) {
-  const W = 192, H = 17, n = Math.max(items.length, 1), kol = W / n, cy = 4.2, r = 3.1;
+  const W = 188, H = 17, n = Math.max(items.length, 1), kol = W / n, cy = 4.2, r = 3.1;
   return rpKanvas(W, H, (g) => {
     items.forEach((it, i) => {
       const cx = kol * i + kol / 2;
@@ -516,7 +517,7 @@ async function rpBuatDocx(daftar, opsi) {
       sel(par(run(R.pil, { size: 15, bold: true, color: NAVY }), { align: AlignmentType.CENTER, border: { top: garis(NAVY, 8), bottom: garis(NAVY, 8), left: garis(NAVY, 8), right: garis(NAVY, 8) } }), 2900,
         { borders: { ...utamaBorder, left: nol }, v: VerticalAlign.CENTER }),
     ] : [sel([kal, ...(R.ket ? [teks(R.ket, { size: 15, color: T2, before: 30 })] : [])], W, { borders: utamaBorder, ml: 140, mt: 60, mb: 60 })])]));
-    if (R.jalanItem.length) { out.push(jarak(80)); out.push(par(img(rpImgJalan(R.jalanItem)), { align: AlignmentType.CENTER })); }
+    if (R.jalanItem.length) { out.push(jarak(80)); out.push(tabel([W], [baris([sel(par(img(rpImgJalan(R.jalanItem))), W, { ml: 0, mr: 0, mt: 0, mb: 0 })])])); }
     out.push(jarak(110));
     // Angka ringkas
     const [jm, mn] = rpJam(R.a.kelas + R.a.mandiri);
@@ -557,7 +558,7 @@ async function rpBuatDocx(daftar, opsi) {
     const tW = [3560, 130, 3560, 130, 3561], dalam = 3560 - 200;
     const barisNilai = (L, c) => tabel(c ? [1450, 1300, 420, 190] : [1960, 980, 420], L.map((b) => baris([
       sel(teks(b.label, { size: 13, color: T2 }), c ? 1450 : 1960, { ml: 0, mr: 40, mt: 6, mb: 6, v: VerticalAlign.CENTER }),
-      sel(par(img(rpImgBar(b.n ? b.benar / b.n : 0, c ? !b.kuasai : b.rendah, c ? 22 : 16))), c ? 1300 : 980, { ml: 0, mr: 0, mt: 6, mb: 6, v: VerticalAlign.CENTER }),
+      sel(par(img(rpImgBar(b.n ? b.benar / b.n : 0, c ? !b.kuasai : b.rendah, c ? 20 : 15))), c ? 1300 : 980, { ml: 0, mr: 0, mt: 6, mb: 6, v: VerticalAlign.CENTER }),
       sel(teks(`${b.benar}/${b.n}`, { size: 13, bold: true, align: AlignmentType.RIGHT }), 420, { ml: 20, mr: 0, mt: 6, mb: 6, v: VerticalAlign.CENTER }),
       ...(c ? [sel(teks(b.kuasai ? "✓" : "", { size: 14, bold: true, color: NAVY, align: AlignmentType.RIGHT }), 190, { ml: 0, mr: 0, mt: 6, mb: 6, v: VerticalAlign.CENTER })] : []),
     ])));
