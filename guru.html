@@ -929,16 +929,29 @@ body.lihat .ubah { display: none !important; }
         <!-- Rapor per siswa untuk siswa & orang tua (1 Des 2026), logika di assets/rapor.js -->
         <div class="kartu" id="rp-kartu"><h2>Rapor per siswa</h2>
           <p class="redup kecil" style="margin-top:0">Rapor perkembangan Matematika Dasar untuk siswa dan orang tua: satu lembar Folio (215 × 330 mm) per siswa dalam satu berkas Word, siap dicetak. Tinjau rekomendasi di atas dan <b>Terapkan</b> lebih dulu, karena kesimpulan asesmen dan "Mulai dari" di rapor mengikuti posisi siswa saat rapor diunduh. Catatan guru dipilih otomatis dari kalimat siap pakai; ganti per siswa bila perlu (pilihan langsung tersimpan).</p>
-          <div class="baris" style="flex-wrap:wrap">
-            <select id="rp-cakupan" style="max-width:200px" aria-label="Cakupan rapor"><option value="kelompok">Per kelompok Matdas</option><option value="kelas">Per kelas (rombel)</option></select>
-            <select id="rp-pilih" style="max-width:180px" aria-label="Kelompok atau kelas"></select>
-            <label class="kecil">Tanggal rapor <input type="date" id="rp-tgl"></label>
-            <label class="kecil" title="Nama guru tidak dicetak; ditulis tangan saat menandatangani"><input type="checkbox" id="rp-ttd"> nama guru ditulis tangan</label>
-            <button class="garis kecil" id="rp-muat">Tampilkan siswa</button>
-            <span class="tumbuh"></span>
-            <button class="btn-unduh utama" data-fmt="docx" id="rp-unduh" disabled title="Rapor semua siswa yang tampil, satu lembar Folio per siswa">Unduh rapor</button>
+          <style>
+            #rp-kartu .rp-alat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--j3);margin-top:var(--j3)}
+            @media (max-width:760px){#rp-kartu .rp-alat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+            #rp-kartu .rp-alat label{display:flex;flex-direction:column;gap:6px;margin:0;font-size:13px;font-weight:700;color:var(--tinta-2)}
+            #rp-kartu .rp-alat select,#rp-kartu .rp-alat input{width:100%;max-width:none;height:44px;box-sizing:border-box;margin:0}
+            #rp-kartu .rp-aksi{display:flex;flex-wrap:wrap;align-items:center;gap:var(--j2);margin-top:var(--j3);padding-top:var(--j3);border-top:1px solid var(--garis)}
+            #rp-kartu .rp-aksi .tumbuh{flex:1 1 auto}
+            #rp-kartu .rp-aksi button{height:44px;min-height:0;margin:0;padding-top:0;padding-bottom:0;display:inline-flex;align-items:center;font-size:14px}
+          </style>
+          <div class="rp-alat">
+            <label>Cakupan<select id="rp-cakupan"><option value="kelompok">Per kelompok Matdas</option><option value="kelas">Per kelas (rombel)</option></select></label>
+            <label><span id="rp-pilih-label">Kelompok Matdas</span><select id="rp-pilih"></select></label>
+            <label>Tanggal rapor<input type="date" id="rp-tgl"></label>
+            <label>Nama guru di rapor<select id="rp-ttd"><option value="">Dicetak otomatis</option><option value="1">Ditulis tangan</option></select></label>
           </div>
-          <div id="rp-isi"><p class="redup kecil">Pilih kelompok atau kelas, lalu tekan Tampilkan siswa.</p></div>
+          <div class="rp-aksi">
+            <span class="kecil redup" id="rp-ringkas">Memuat siswa mengikuti kelompok yang dipilih.</span>
+            <span class="tumbuh"></span>
+            <button class="garis" id="rp-muat" title="Ambil ulang data rapor dari server">Muat ulang</button>
+            <button class="btn-unduh" data-fmt="docx" id="rp-unduh-kelas" disabled title="Satu berkas Word untuk tiap kelas (rombel) di kelompok ini">Unduh per kelas</button>
+            <button class="btn-unduh utama" data-fmt="docx" id="rp-unduh" disabled title="Rapor semua siswa yang tampil dalam satu berkas, satu lembar Folio per siswa">Unduh rapor</button>
+          </div>
+          <div id="rp-isi"></div>
           <details id="rp-atur" class="hidden" style="margin-top:var(--j3)"><summary class="kecil"><b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan</summary><div id="rp-atur-isi"></div></details>
         </div>
       </div>
@@ -4157,7 +4170,7 @@ window.addEventListener("resize", () => { clearTimeout(ukurT); ukurT = setTimeou
 /* ----------------------------------------------------------- mulai */
 (() => { const p = ssGet(KUNCI_PIN, null); if (p) masuk(p, true); })();
 </script>
-<script src="assets/rapor.js?v=2"></script>
+<script src="assets/rapor.js?v=3"></script>
 <script>
 /* Tombol mata di kotak PIN (13 Okt 2026): ketuk untuk melihat PIN yang diketik, ketuk lagi untuk menyembunyikan.
    Berdiri sendiri (gaya disisipkan di sini) supaya sama di semua aplikasi. Kotak PIN ditandai data-lihat. */

@@ -138,16 +138,19 @@ function rpIsiKalimat(kode, s, tes) {
 /* ---------- keadaan halaman ---------- */
 const RP = { data: null, siswa: [], auto: {}, pilih: {}, cakupan: "kelompok", nilai: "" };
 
-function rpPilihan() {
+async function rpPilihan() {
   const sel = $("rp-pilih"); if (!sel) return;
-  const lama = sel.value;
-  if ($("rp-cakupan").value === "kelompok") {
+  const lama = sel.value, kelompok = $("rp-cakupan").value === "kelompok";
+  $("rp-pilih-label").textContent = kelompok ? "Kelompok Matdas" : "Kelas (rombel)";
+  $("rp-unduh-kelas").classList.toggle("hidden", !kelompok);
+  if (!kelompok && !RM) { try { RM = await rpc("mtd_klaster_rekomendasi", { p_pin: PIN }); } catch (e) { toast(e.message); } }
+  if (kelompok) {
     const L = PERAN === "admin"
       ? [...new Set([...$("pil-kelas").options].map((o) => o.value).filter((v) => v && v !== "-").concat((RM || []).map((r) => r.kelompok)))]
       : (G.kelompok || []).slice();
     L.sort((x, y) => x.localeCompare(y, "id", { numeric: true }));
     sel.innerHTML = L.map((k) => `<option>${esc(k)}</option>`).join("");
-    sel.value = L.includes(lama) ? lama : (L.includes(pilKel()) ? pilKel() : (L[0] || ""));
+    sel.value = L.includes(pilKel()) ? pilKel() : L.includes(lama) ? lama : (L[0] || "");
   } else {
     const L = [...new Set((RM || []).map((r) => r.kelas).filter(Boolean))].sort((x, y) => x.localeCompare(y, "id", { numeric: true }));
     sel.innerHTML = L.length ? L.map((k) => `<option>${esc(k)}</option>`).join("") : '<option value="">Muat Rekomendasi dulu</option>';
@@ -158,7 +161,8 @@ function rpPilihan() {
 async function rpMuat() {
   const nilai = $("rp-pilih").value, cak = $("rp-cakupan").value;
   if (!nilai) return toast("Pilih kelompok atau kelas.");
-  $("rp-isi").innerHTML = '<p class="redup">Memuat data rapor…</p>'; $("rp-unduh").disabled = true;
+  $("rp-isi").innerHTML = '<p class="redup">Memuat data rapor…</p>'; $("rp-unduh").disabled = $("rp-unduh-kelas").disabled = true;
+  $("rp-ringkas").textContent = (cak === "kelompok" ? "Kelompok " : "Kelas ") + nilai;
   try {
     if (!RM) RM = await rpc("mtd_klaster_rekomendasi", { p_pin: PIN });
     RP.data = await rpc("mtd_rapor_data", { p_pin: PIN, p_kelompok: cak === "kelompok" ? nilai : null, p_kelas: cak === "kelas" ? nilai : null });
@@ -190,7 +194,7 @@ function rpGambar() {
   const belum = L.filter((s) => rpBelumTerapkan(s, rpTes(s.nisn))).length;
   $("rp-isi").innerHTML = `<p class="kecil redup" style="margin:var(--j2) 0">${L.length} siswa · ${L.filter((s) => RP.pilih[s.nisn]).length} catatan dipilih guru, sisanya otomatis`
     + `${tanpaTes ? ` · <b>${tanpaTes} siswa belum ikut tes klaster</b> (bagian asesmen di rapornya ditulis "belum mengikuti")` : ""}.</p>`
-    + (belum ? `<p class="pesan" style="margin:var(--j2) 0">${belum} siswa masih <b>disarankan kembali</b> di Rekomendasi Semester tetapi posisinya belum dipindah. Rapor mereka menulis "Posisi tetap · perlu diperkuat". Bila guru memutuskan siswa mengulang, Terapkan dulu di atas, lalu tekan Tampilkan siswa lagi.</p>` : "")
+    + (belum ? `<p class="pesan" style="margin:var(--j2) 0">${belum} siswa masih <b>disarankan kembali</b> di Rekomendasi Semester tetapi posisinya belum dipindah. Rapor mereka menulis "Posisi tetap · perlu diperkuat". Bila guru memutuskan siswa mengulang, Terapkan dulu di atas, lalu tekan Muat ulang.</p>` : "")
     + `<div class="gulir"><table class="tabel" id="t-rapor" data-beku="2"><thead><tr><th>No</th><th>Nama</th><th>Kelompok</th><th>Posisi semester genap</th><th>Catatan guru di rapor</th><th></th></tr></thead><tbody>${L.map((s, i) => {
       const kd = rpKode(s);
       return `<tr><td>${i + 1}</td><td><b>${esc(s.nama)}</b><br><span class="kecil redup">${esc(s.kelas)} · ${esc(s.nisn)}</span></td><td>${esc(s.kelompok)}</td>
@@ -209,7 +213,9 @@ function rpGambar() {
     };
   });
   $("t-rapor").querySelectorAll("[data-rpu]").forEach((b) => b.onclick = () => rpUnduh(b, RP.siswa.filter((s) => s.nisn === b.dataset.rpu)));
-  $("rp-unduh").disabled = false;
+  $("rp-unduh").disabled = $("rp-unduh-kelas").disabled = false;
+  const nKelas = new Set(L.map((s) => s.kelas)).size;
+  $("rp-ringkas").textContent = `${RP.cakupan === "kelompok" ? "Kelompok" : "Kelas"} ${RP.nilai} · ${L.length} siswa` + (RP.cakupan === "kelompok" ? ` dari ${nKelas} kelas` : "");
 }
 
 /* ---------- pengaturan rapor (admin): target kelas + batas pemilih catatan ---------- */
@@ -218,7 +224,7 @@ function rpGambarAtur() {
   box.classList.toggle("hidden", PERAN !== "admin");
   if (PERAN !== "admin") return;
   // Pengaturan tersimpan ikut data rapor; sebelum dimuat jangan ditampilkan (Simpan bisa menimpa target dengan kosong).
-  if (!RP.data) { $("rp-atur-isi").innerHTML = '<p class="kecil redup">Tekan <b>Tampilkan siswa</b> dulu untuk memuat pengaturan yang tersimpan.</p>'; return; }
+  if (!RP.data) { $("rp-atur-isi").innerHTML = '<p class="kecil redup">Pilih kelompok atau kelas dulu untuk memuat pengaturan yang tersimpan.</p>'; return; }
   const a = RP.data.atur || {}, t = a.target || {}, b = { ...RAPOR_BATAS, ...(a.batas || {}) };
   const opsi = (k) => `<option value="">— tanpa target —</option>` + G.tingkat.map((x) => `<option value="${esc(x.kode)}" ${t[k] === x.kode ? "selected" : ""}>${esc(x.kode)} · ${esc(rpMateri(x.nama))}</option>`).join("");
   $("rp-atur-isi").innerHTML = `<p class="kecil redup" style="margin-top:0">Target = materi yang diharapkan sudah tuntas di akhir semester. Dipakai untuk patokan "di atas / sesuai target / perlu dikejar" di rapor (siswa bertahapan khusus tidak diberi patokan). Batas di bawah hanya untuk memilih catatan guru otomatis dan tidak dicetak di rapor.</p>
@@ -610,13 +616,13 @@ async function rpBuatDocx(daftar, opsi) {
     out.push(par([run("Level", { size: 13, bold: true }), run(": tahap latihan dari mudah ke sulit.  ", { size: 13, color: T2 }), run("Tuntas", { size: 13, bold: true }),
       run(": selesai lewat latihan di aplikasi.  ", { size: 13, color: T2 }), run("Lolos tes awal", { size: 13, bold: true }), run(": sudah dikuasai saat tes awal.  ", { size: 13, color: T2 }),
       run("Tes klaster", { size: 13, bold: true }), run(": asesmen akhir semester.", { size: 13, color: T2 })], { border: { top: garis(GR2, 4) }, before: 40 }));
-    // Tanda tangan
+    // Tanda tangan: hanya guru Matematika Dasar (keputusan user 1 Des: tanpa tanda tangan orang tua)
     const tt = [5470, 5471];
     out.push(tabel(tt, [
       baris([sel(teks(""), tt[0]), sel(teks(`${opsi.tempat}, ${rpTgl(opsi.tanggal)}`, { size: 15, color: T2, align: AlignmentType.CENTER }), tt[1], { mt: 100 })]),
-      baris([sel(teks("Orang tua / wali", { size: 15, color: T2, align: AlignmentType.CENTER }), tt[0]), sel(teks("Guru Matematika Dasar", { size: 15, color: T2, align: AlignmentType.CENTER }), tt[1])]),
+      baris([sel(teks(""), tt[0]), sel(teks("Guru Matematika Dasar", { size: 15, color: T2, align: AlignmentType.CENTER }), tt[1])]),
       baris([sel(teks(""), tt[0]), sel(teks(""), tt[1])], { h: 900 }),
-      baris([sel(teks("..............................................", { size: 15, align: AlignmentType.CENTER }), tt[0]),
+      baris([sel(teks(""), tt[0]),
         sel(teks(R.guruNama || "..............................................", { size: 15, bold: !!R.guruNama, align: AlignmentType.CENTER }), tt[1])]),
     ]));
     out.push(par([run(`Data dari aplikasi Matematika Dasar, ${rpTgl(per.dari)} – ${rpTgl(opsi.tanggal)}`, { size: 12, color: T3 }), run("\tSMA Plus Merdeka Soreang", { size: 12, color: T3 })],
@@ -633,10 +639,26 @@ async function rpBuatDocx(daftar, opsi) {
   return Packer.toBlob(doc);
 }
 
+const rpOpsi = () => ({ tanggal: $("rp-tgl").value || new Date().toISOString().slice(0, 10), tempat: "Soreang", ttdKosong: $("rp-ttd").value === "1" });
+// Satu berkas Word per kelas (rombel) untuk siswa kelompok yang tampil, diunduh berurutan.
+async function rpUnduhPerKelas(tombol) {
+  if (!RP.data || !RP.siswa.length) return toast("Pilih kelompok lebih dulu.");
+  const kelas = [...new Set(RP.siswa.map((s) => s.kelas))].sort((x, y) => x.localeCompare(y, "id", { numeric: true }));
+  const lama = tombol.textContent; tombol.disabled = true;
+  try {
+    for (const [i, k] of kelas.entries()) {
+      tombol.textContent = `Menyiapkan ${i + 1}/${kelas.length}…`;
+      const daftar = RP.siswa.filter((s) => s.kelas === k);
+      await simpanBerkas(await rpBuatDocx(daftar, rpOpsi()), `Rapor_Matdas_${potongNama(RP.nilai)}_kelas_${potongNama(k)}.docx`);
+      if (i < kelas.length - 1) await new Promise((r) => setTimeout(r, 700));
+    }
+    toast(`${kelas.length} berkas rapor diunduh (satu per kelas). Bila Chrome bertanya "unduh beberapa berkas", pilih Izinkan.`);
+  } catch (e) { console.error(e); toast("Gagal menyusun rapor: " + e.message); }
+  finally { tombol.disabled = false; tombol.textContent = lama; }
+}
 async function rpUnduh(tombol, daftar) {
-  if (!RP.data || !daftar.length) return toast("Tampilkan siswa lebih dulu.");
-  const tgl = $("rp-tgl").value || new Date().toISOString().slice(0, 10);
-  const opsi = { tanggal: tgl, tempat: "Soreang", ttdKosong: $("rp-ttd").checked };
+  if (!RP.data || !daftar.length) return toast("Pilih kelompok atau kelas lebih dulu.");
+  const opsi = rpOpsi();
   const lama = tombol.textContent; tombol.disabled = true; tombol.textContent = "Menyiapkan…";
   try {
     const blob = await rpBuatDocx(daftar, opsi);
@@ -651,12 +673,24 @@ async function rpUnduh(tombol, daftar) {
 (function rpPasang() {
   if (!$("rp-kartu")) return;
   $("rp-tgl").value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  $("rp-cakupan").onchange = () => rpPilihan();
+  const segarkan = async () => { await rpPilihan(); if ($("rp-pilih").value) rpMuat(); };
+  $("rp-cakupan").onchange = segarkan;
+  $("rp-pilih").onchange = () => rpMuat();
   $("rp-muat").onclick = () => rpMuat();
   $("rp-unduh").onclick = (ev) => rpUnduh(ev.currentTarget, RP.siswa);
+  $("rp-unduh-kelas").onclick = (ev) => rpUnduhPerKelas(ev.currentTarget);
+  // Kelompok yang dipilih di atas halaman berlaku juga untuk rapor (bila tab Rekomendasi Semester sedang terbuka).
+  $("pil-kelas").addEventListener("change", () => {
+    if (!pilKel() || pilKel() === "-") return;
+    $("rp-cakupan").value = "kelompok";
+    if (!$("pk-rekom").classList.contains("hidden")) segarkan(); else RP.basi = true;
+  });
   $("rp-atur").addEventListener("toggle", () => { if ($("rp-atur").open) rpGambarAtur(); });
   // Isi pilihan saat subtab Rekomendasi Semester dibuka (G & RM sudah ada).
-  document.querySelectorAll('.subtab [data-sub="rekom"]').forEach((b) => b.addEventListener("click", () => setTimeout(() => { rpPilihan(); rpGambarAtur(); }, 0)));
+  document.querySelectorAll('.subtab [data-sub="rekom"]').forEach((b) => b.addEventListener("click", () => setTimeout(async () => {
+    await rpPilihan(); rpGambarAtur();
+    if ($("rp-pilih").value && (RP.basi || !RP.data || RP.nilai !== $("rp-pilih").value)) { RP.basi = false; rpMuat(); }
+  }, 0)));
   rpMuatDocx.siap = () => rpMuatDocx().catch(() => {});
   $("rp-unduh").addEventListener("pointerover", rpMuatDocx.siap, { passive: true });
 })();
