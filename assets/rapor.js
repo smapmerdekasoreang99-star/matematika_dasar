@@ -59,8 +59,6 @@ const RAPOR_SARAN = {
   D: ["Teruskan latihan mandiri setiap pekan.", "Buka Tinjau kesalahanku tiap selesai berlatih.", "Tetap teliti walau sudah lancar."],
   B: ["Latihan mandiri 15 menit setiap pekan.", "Buka Tinjau kesalahanku tiap selesai berlatih.", "Tetap teliti dan jangan terburu-buru."],
 };
-const RAPOR_ORTU = ["Tanyakan materi Matdas yang dipelajari minggu ini.", "Sediakan waktu tenang 2 × 15 menit untuk berlatih.", "Puji kerajinannya, bukan hanya nilainya."];
-const RAPOR_ORTU_E = ["Dorong Ananda hadir di setiap pertemuan Matdas.", "Sediakan waktu tenang 2 × 15 menit untuk berlatih.", "Puji kerajinannya, bukan hanya nilainya."];
 
 /* ---------- pembantu teks ---------- */
 // "Persiapan TKA"/"Persiapan UTBK" tidak boleh tampil di rapor (keputusan user 30 Nov) → "Materi Gabungan".
@@ -436,7 +434,7 @@ function rpSusun(s, tes, atur, opsi) {
     return (G && G.nama && L.includes(G.nama)) ? G.nama : L[0];
   })();
   return { s, a, kd, keadaan, kalimat, pil, ket, jalanItem, materi, P, hadirTeks, asesmen, latih,
-    mulai, mulaiKet, saranSiswa: RAPOR_SARAN[keadaan] || RAPOR_SARAN.B, saranOrtu: keadaan === "E" ? RAPOR_ORTU_E : RAPOR_ORTU,
+    mulai, mulaiKet, saranSiswa: RAPOR_SARAN[keadaan] || RAPOR_SARAN.B,
     catatan: rpIsiKalimat(kd, s, tes), guruNama };
 }
 
@@ -603,12 +601,12 @@ async function rpBuatDocx(daftar, opsi) {
     out.push(jarak(GAP));
     // Langkah semester genap
     out.push(judul("Langkah semester genap"));
-    out.push(tabel(tW, [baris([
-      sel([label("Mulai dari"), teks(R.mulai, { size: 20, bold: true, color: NAVY, before: 20 }), ...(R.mulaiKet ? [teks(R.mulaiKet, { size: 14, before: 30 })] : [])], tW[0], { borders: kotak(NAVY, 10), shade: PUCAT, ml: 120, mt: 60, mb: 60 }),
-      sel(teks(""), tW[1]),
-      sel([label(`Untuk ${rpPanggil(s.nama)}`, { after: 20 }), ...R.saranSiswa.map(bulet)], tW[2], { borders: kotak(), ml: 120, mt: 60, mb: 60 }),
-      sel(teks(""), tW[3]),
-      sel([label("Untuk orang tua", { after: 20 }), ...R.saranOrtu.map(bulet)], tW[4], { borders: kotak(), ml: 120, mt: 60, mb: 60 }),
+    // Dua kotak sama lebar: Mulai dari | saran untuk siswa (kotak "Untuk orang tua" dihapus, keputusan user 1 Des).
+    const gW = [5405, 131, 5405];
+    out.push(tabel(gW, [baris([
+      sel([label("Mulai dari"), teks(R.mulai, { size: 20, bold: true, color: NAVY, before: 20 }), ...(R.mulaiKet ? [teks(R.mulaiKet, { size: 14, before: 30 })] : [])], gW[0], { borders: kotak(NAVY, 10), shade: PUCAT, ml: 120, mt: 60, mb: 60 }),
+      sel(teks(""), gW[1]),
+      sel([label(`Untuk ${rpPanggil(s.nama)}`, { after: 20 }), ...R.saranSiswa.map(bulet)], gW[2], { borders: kotak(), ml: 120, mt: 60, mb: 60 }),
     ])]));
     out.push(par([run(`“${R.catatan}”`, { size: 17, italics: true }), run("   Catatan guru Matematika Dasar", { size: 13, color: T3 })],
       { border: { left: { style: BorderStyle.SINGLE, size: 24, color: EMAS, space: 6 } }, indent: { left: 120 }, before: 110 }));
