@@ -147,7 +147,8 @@ async function rpPilihan() {
   if (!kelompok && !RM) { try { RM = await rpc("mtd_klaster_rekomendasi", { p_pin: PIN }); } catch (e) { toast(e.message); } }
   if (kelompok) {
     const L = PERAN === "admin"
-      ? [...new Set([...$("pil-kelas").options].map((o) => o.value).filter((v) => v && v !== "-").concat((RM || []).map((r) => r.kelompok)))]
+    // "t:10" di pilihan atas = Semua tingkat 10, bukan kelompok → tidak dipakai di kartu rapor
+      ? [...new Set([...$("pil-kelas").options].map((o) => o.value).filter((v) => v && v !== "-" && !v.startsWith("t:")).concat((RM || []).map((r) => r.kelompok)))]
       : (G.kelompok || []).slice();
     L.sort((x, y) => x.localeCompare(y, "id", { numeric: true }));
     sel.innerHTML = L.map((k) => `<option>${esc(k)}</option>`).join("");
