@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rapor Matematika Dasar — SMA Plus Merdeka Soreang</title>
+<!-- Pratinjau tautan (WhatsApp dll.): judul seragam "Aplikasi · Halaman — Sekolah" -->
+<meta name="description" content="Lihat rapor perkembangan Matematika Dasar dengan NISN dan tanggal lahir.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SMA Plus Merdeka Soreang">
+<meta property="og:locale" content="id_ID">
+<meta property="og:title" content="Rapor Matematika Dasar — SMA Plus Merdeka Soreang">
+<meta property="og:description" content="Lihat rapor perkembangan Matematika Dasar dengan NISN dan tanggal lahir.">
+<meta property="og:image" content="https://smapmerdekasoreang99-star.github.io/matematika_dasar/assets/pratinjau.jpg?v=3">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="100">
+<meta property="og:image:height" content="100">
+<meta property="og:image:alt" content="Logo SMA Plus Merdeka Soreang">
+<!-- /pratinjau -->
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1D2B4F">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/ikon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<script src="config.js?v=2"></script>
+<style>
+/* Rapor Matematika Dasar untuk siswa & orang tua, dilihat di layar (1 Des 2026: tidak dicetak).
+   Isi dibekukan guru lewat "Terbitkan untuk siswa" (guru.html → Rekomendasi Semester → Rapor per siswa);
+   halaman ini hanya menampilkan. Warna mengikuti rapor yang disetujui: biru tua + abu-abu, emas sebagai aksen. */
+:root {
+  --latar: #EEF1F5; --kertas: #FFFFFF; --tinta: #1A2233; --tinta-2: #475066; --tinta-3: #6E778A;
+  --garis: #CDD3DE; --garis-2: #E4E8EF; --biru: #1D2B4F; --biru-2: #2E4374; --pucat: #F2F4F8; --emas: #C9970C; --emas-pucat: #FBF4E0;
+  --buruk: #A3281D;
+  --f: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--latar); color: var(--tinta); font-family: var(--f); font-size: 15px; line-height: 1.5;
+  padding: 16px max(16px, env(safe-area-inset-left)) 40px max(16px, env(safe-area-inset-right)); }
+h1, h2, h3, p { margin: 0; }
+button, input { font: inherit; }
+.wadah { max-width: 860px; margin: 0 auto; display: grid; gap: 14px; }
+.hidden { display: none !important; }
+.angka { font-variant-numeric: tabular-nums; }
+
+/* Kop */
+.kop { display: flex; gap: 12px; align-items: center; background: var(--kertas); border-radius: 14px; padding: 14px 16px; border-bottom: 3px double var(--biru); }
+.kop img { width: 46px; height: auto; flex: none; }
+.kop .sekolah { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--tinta-2); font-weight: 700; }
+.kop h1 { font-size: 19px; line-height: 1.2; color: var(--biru); font-weight: 800; }
+.kop .per { font-size: 12.5px; color: var(--tinta-3); margin-top: 2px; }
+
+/* Kartu */
+.kartu { background: var(--kertas); border-radius: 14px; padding: 16px; box-shadow: 0 1px 2px rgba(26,34,51,.06); display: grid; gap: 10px; min-width: 0; }
+.kartu h2 { font-size: 16px; color: var(--biru); display: flex; align-items: center; gap: 8px; }
+.kartu h2::before { content: ""; width: 5px; height: 17px; background: var(--emas); border-radius: 2px; flex: none; }
+.kartu h2 small { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--tinta-3); text-align: right; }
+.label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-3); }
+.redup { color: var(--tinta-2); }
+.kecil { font-size: 13px; }
+
+/* Masuk */
+.masuk { max-width: 420px; margin: 8vh auto 0; }
+.masuk label { display: grid; gap: 6px; font-weight: 700; font-size: 14px; color: var(--tinta-2); }
+.masuk input { height: 48px; border: 1.5px solid var(--garis); border-radius: 10px; padding: 0 12px; font-size: 17px; width: 100%; background: #fff; color: var(--tinta); }
+.masuk input:focus { outline: none; border-color: var(--biru); box-shadow: 0 0 0 3px rgba(29,43,79,.15); }
+.tombol { height: 48px; border: 0; border-radius: 10px; background: var(--biru); color: #fff; font-weight: 700; font-size: 16px; cursor: pointer; padding: 0 18px; }
+.tombol:disabled { opacity: .6; cursor: wait; }
+.tombol.garis { background: #fff; color: var(--biru); border: 1.5px solid var(--biru); height: 40px; font-size: 14px; }
+.pesan { border-radius: 10px; padding: 10px 12px; font-size: 14px; background: #FCEDEB; color: var(--buruk); }
+.pesan.info { background: var(--pucat); color: var(--tinta); }
+.tgl3 { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 8px; }
+.tgl3 select { height: 48px; border: 1.5px solid var(--garis); border-radius: 10px; padding: 0 8px; font-size: 16px; background: #fff; color: var(--tinta); width: 100%; }
+
+/* Identitas */
+.ident { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+.ident div { min-width: 0; }
+.ident strong { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.ident div:first-child { grid-column: span 4; }
+.ident div:first-child strong { font-size: 20px; color: var(--biru); }
+
+/* Perjalanan */
+.utama { border-left: 5px solid var(--biru); background: var(--pucat); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; }
+.utama .kalimat { font-size: 18px; font-weight: 600; line-height: 1.3; }
+.utama .kalimat em { font-style: normal; font-weight: 800; color: var(--biru); }
+.pil { justify-self: start; border: 1.5px solid var(--biru); color: var(--biru); border-radius: 99px; padding: 2px 12px; font-weight: 700; font-size: 13px; background: #fff; }
+.jalan { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 0; }
+.jalan li { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; position: relative; padding-bottom: 12px; }
+.jalan li:not(:last-child)::before { content: ""; position: absolute; left: 14px; top: 26px; bottom: 0; width: 2px; background: var(--biru); }
+.jalan li.nanti:not(:last-child)::before, .jalan li.sebelum-nanti::before { background: repeating-linear-gradient(180deg, var(--tinta-3) 0 4px, transparent 4px 8px); }
+.titik { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--biru); color: #fff; font-weight: 800; font-size: 11px; z-index: 1; }
+.kini .titik { background: #fff; color: var(--biru); border: 2px solid var(--emas); box-shadow: 0 0 0 3px var(--emas-pucat); }
+.nanti .titik { background: #fff; color: var(--tinta-3); border: 1.5px dashed var(--tinta-3); }
+.jalan .nm { font-weight: 600; font-size: 14.5px; line-height: 1.3; padding-top: 4px; }
+.jalan .sb { font-size: 12.5px; color: var(--tinta-3); }
+.kini .sb { color: var(--tinta); font-weight: 700; }
+
+/* Angka */
+.ubin-baris { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ubin { background: var(--kertas); border-radius: 14px; padding: 12px 14px; display: grid; gap: 2px; box-shadow: 0 1px 2px rgba(26,34,51,.06); }
+.ubin .nilai { font-size: 26px; font-weight: 800; color: var(--biru); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ubin .nilai small { font-size: 14px; font-weight: 600; color: var(--tinta-3); }
+.ubin .ket { font-size: 12.5px; color: var(--tinta-2); }
+
+/* Materi */
+.materi { width: 100%; border-collapse: collapse; font-size: 14px; }
+.materi th { text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-3); padding: 0 6px 6px; border-bottom: 1px solid var(--garis); }
+.materi td { padding: 7px 6px; border-bottom: 1px solid var(--garis-2); vertical-align: middle; }
+.materi td:first-child { font-weight: 600; }
+.materi td.jml { text-align: right; white-space: nowrap; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.kotak { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 4px; }
+.kotak i, .legenda i { width: 13px; height: 13px; border-radius: 3px; border: 1px solid var(--tinta-3); display: inline-block; flex: none; }
+i.t { background: var(--biru); border-color: var(--biru) !important; }
+i.d { background: repeating-linear-gradient(135deg, var(--biru) 0 2px, #fff 2px 4.5px); border-color: var(--biru) !important; }
+i.s { background: var(--emas); border-color: var(--emas) !important; }
+.legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--tinta-2); }
+.legenda span { display: inline-flex; align-items: center; gap: 5px; }
+.st { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.st.sedang::before { content: "● "; color: var(--emas); }
+.st.lewat { color: var(--tinta-2); }
+
+/* Grafik */
+.grafik { display: grid; grid-template-columns: 32px 1fr; gap: 6px; }
+.sumbu { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--tinta-3); text-align: right; height: 140px; }
+.batang { display: flex; align-items: flex-end; gap: 4px; height: 140px; border-bottom: 1px solid var(--garis); background: repeating-linear-gradient(0deg, var(--garis-2) 0 1px, transparent 1px 35px); }
+.batang div { flex: 1 1 0; max-width: 28px; display: flex; flex-direction: column-reverse; min-width: 0; }
+.batang b { display: block; background: var(--biru); }
+.batang u { display: block; background: repeating-linear-gradient(135deg, var(--biru) 0 2px, #fff 2px 4.5px); border: 1px solid var(--biru); border-bottom: 0; text-decoration: none; }
+.no { display: flex; gap: 4px; font-size: 10.5px; color: var(--tinta-3); margin-left: 38px; }
+.no span { flex: 1 1 0; max-width: 28px; text-align: center; }
+.hadir { display: flex; flex-wrap: wrap; gap: 4px; }
+.hadir i { width: 18px; height: 18px; border-radius: 4px; background: var(--biru); display: grid; place-items: center; font-style: normal; font-size: 12px; color: var(--tinta); }
+.hadir i.absen { background: #fff; border: 1.5px solid var(--tinta); }
+
+/* Asesmen */
+.tiga { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sub { border: 1px solid var(--garis); border-radius: 10px; padding: 12px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.sub h3 { font-size: 14.5px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.sub h3 .skor { color: var(--biru); font-size: 18px; font-variant-numeric: tabular-nums; }
+.nilai-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.nilai-t td { padding: 3px 0; vertical-align: middle; }
+.nilai-t td:first-child { color: var(--tinta-2); padding-right: 8px; white-space: nowrap; }
+.nilai-t td.bar { width: 100%; }
+.nilai-t td.n { text-align: right; font-weight: 700; padding-left: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nilai-t td.c { padding-left: 6px; color: var(--biru); font-weight: 800; width: 14px; }
+.bar span { display: block; height: 8px; border-radius: 4px; background: var(--garis-2); position: relative; overflow: hidden; }
+.bar span::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); background: var(--biru); border-radius: 4px; }
+.bar span.rendah::after { background: repeating-linear-gradient(135deg, var(--biru) 0 2px, var(--garis-2) 2px 4.5px); }
+.putusan { border: 1.5px solid var(--biru); background: var(--pucat); }
+.putusan strong { font-size: 17px; color: var(--biru); line-height: 1.25; }
+
+/* Latih & langkah */
+.latih { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.butir { border-left: 4px solid var(--garis); padding-left: 10px; min-width: 0; }
+.butir b { display: block; }
+.dua { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dua ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.guru { border-left: 5px solid var(--emas); background: var(--emas-pucat); border-radius: 0 10px 10px 0; padding: 10px 14px; font-style: italic; font-size: 15.5px; }
+.guru span { display: block; font-style: normal; font-size: 12.5px; color: var(--tinta-2); margin-top: 4px; }
+.istilah { font-size: 12.5px; color: var(--tinta-2); }
+.istilah b { color: var(--tinta); }
+.kaki { font-size: 12px; color: var(--tinta-3); text-align: center; display: grid; gap: 8px; justify-items: center; }
+.pilih-smt { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.pilih-smt select { height: 36px; border-radius: 8px; border: 1px solid var(--garis); padding: 0 8px; background: #fff; }
+
+@media (max-width: 680px) {
+  .ubin-baris { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiga, .latih, .dua { grid-template-columns: 1fr; }
+  .ident { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ident div:first-child { grid-column: span 3; }
+  .kop h1 { font-size: 17px; }
+}
+@media (max-width: 360px) { .ubin .nilai { font-size: 22px; } }
+</style>
+</head>
+<body>
+<div class="wadah">
+  <header class="kop">
+    <img src="assets/logo.png" alt="Logo SMA Plus Merdeka Soreang">
+    <div>
+      <div class="sekolah">SMA Plus Merdeka Soreang</div>
+      <h1>Rapor Perkembangan Matematika Dasar</h1>
+      <div class="per" id="kop-per">Untuk siswa dan orang tua</div>
+    </div>
+  </header>
+
+  <!-- Masuk: NISN + tanggal lahir (keputusan user 1 Des 2026) -->
+  <form class="kartu masuk" id="v-masuk" autocomplete="off" novalidate>
+    <h2>Lihat rapor</h2>
+    <p class="redup kecil">Masukkan NISN dan tanggal lahir sesuai data sekolah.</p>
+    <label>NISN<input id="nisn" inputmode="numeric" maxlength="20" required></label>
+    <div>
+      <div class="label" style="margin-bottom:6px;font-size:14px;letter-spacing:0;text-transform:none;color:var(--tinta-2)">Tanggal lahir</div>
+      <div class="tgl3">
+        <select id="tg-h" aria-label="Tanggal"><option value="">Tgl</option></select>
+        <select id="tg-b" aria-label="Bulan"><option value="">Bulan</option></select>
+        <select id="tg-t" aria-label="Tahun"><option value="">Tahun</option></select>
+      </div>
+    </div>
+    <p class="pesan hidden" id="pesan" role="alert"></p>
+    <button class="tombol" id="btn-masuk" type="submit">Lihat rapor</button>
+    <p class="redup kecil">Bila tanggal lahir tidak cocok, tanyakan tanggal lahir yang tercatat ke wali kelas.</p>
+  </form>
+
+  <div id="v-rapor" class="hidden" style="display:grid;gap:14px"></div>
+</div>
+
+<script>
+"use strict";
+const SB = window.TKA_SUPABASE || null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const tglPanjang = (iso) => { const d = new Date(String(iso || "").slice(0, 10) + "T00:00:00"); return isNaN(d) ? "" : `${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`; };
+const jamTeks = (m) => { m = Math.round(m || 0); const j = Math.floor(m / 60), s = m % 60; return j ? `${j} jam${s ? ` ${s} mnt` : ""}` : `${s} mnt`; };
+
+async function rpc(fn, args) {
+  if (!SB) throw new Error("Server belum diatur.");
+  const kunci = SB.key, jwt = /^eyJ[\w-]*\.[\w-]+\.[\w-]*$/.test(kunci || "");
+  let r, t;
+  try {
+    r = await fetch(`${SB.url}/rest/v1/rpc/${fn}`, { method: "POST",
+      headers: { "Content-Type": "application/json", apikey: kunci, ...(jwt ? { Authorization: "Bearer " + kunci } : {}) }, body: JSON.stringify(args) });
+    t = await r.text();
+  } catch (e) { throw new Error("Tidak tersambung ke server. Periksa internet lalu coba lagi."); }
+  let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { /* bukan JSON */ }
+  if (!r.ok) throw new Error((j && (j.message || j.hint)) || "Server sedang bermasalah. Coba lagi sebentar.");
+  return j;
+}
+
+/* ---------- isian tanggal lahir (tiga pilihan: mudah di HP mana pun) ---------- */
+(function () {
+  const h = $("tg-h"), b = $("tg-b"), t = $("tg-t"), kini = new Date().getFullYear();
+  for (let i = 1; i <= 31; i++) h.add(new Option(String(i), String(i).padStart(2, "0")));
+  BULAN.forEach((n, i) => b.add(new Option(n, String(i + 1).padStart(2, "0"))));
+  for (let y = kini - 12; y >= kini - 25; y--) t.add(new Option(String(y), String(y)));
+})();
+
+/* ---------- masuk ---------- */
+let DATA = null;
+$("v-masuk").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const nisn = $("nisn").value.replace(/\s/g, ""), h = $("tg-h").value, b = $("tg-b").value, t = $("tg-t").value, p = $("pesan");
+  const salah = (m) => { p.textContent = m; p.className = "pesan"; };
+  if (!nisn) return salah("Isi NISN dulu.");
+  if (!h || !b || !t) return salah("Pilih tanggal, bulan, dan tahun lahir.");
+  p.className = "pesan hidden"; $("btn-masuk").disabled = true; $("btn-masuk").textContent = "Memeriksa…";
+  try {
+    const r = await rpc("mtd_rapor_lihat", { p_nisn: nisn, p_tgl_lahir: `${t}-${b}-${h}` });
+    if (!r || !r.ok) return salah((r && r.pesan) || "Rapor tidak bisa dibuka.");
+    if (!(r.rapor || []).length) { p.textContent = "Rapor Matematika Dasar belum diterbitkan guru. Coba buka lagi nanti."; p.className = "pesan info"; return; }
+    DATA = r.rapor; tampil(0);
+  } catch (e) { salah(e.message); }
+  finally { $("btn-masuk").disabled = false; $("btn-masuk").textContent = "Lihat rapor"; }
+});
+
+function keluar() {
+  DATA = null; $("v-rapor").innerHTML = ""; $("v-rapor").classList.add("hidden"); $("v-masuk").classList.remove("hidden");
+  $("nisn").value = ""; ["tg-h", "tg-b", "tg-t"].forEach((id) => { $(id).value = ""; });
+  $("kop-per").textContent = "Untuk siswa dan orang tua"; window.scrollTo(0, 0);
+}
+
+/* ---------- gambar rapor ---------- */
+function tampil(i) {
+  const R = DATA[i].isi, S = R.siswa || {}, A = R.angka || {}, per = R.periode || {};
+  $("kop-per").textContent = `Tahun ajaran ${per.ta || ""} · ${per.smt || ""}`;
+  const h = [];
+
+  if (DATA.length > 1) h.push(`<div class="pilih-smt"><label for="pil-smt">Semester:</label><select id="pil-smt">${DATA.map((d, k) =>
+    `<option value="${k}" ${k === i ? "selected" : ""}>${esc((d.isi.periode && (d.isi.periode.ta + " · " + d.isi.periode.smt)) || d.periode)}</option>`).join("")}</select></div>`);
+
+  h.push(`<section class="kartu"><div class="ident">
+    <div><span class="label">Nama siswa</span><strong>${esc(S.nama)}</strong></div>
+    <div><span class="label">NISN</span><strong class="angka">${esc(S.nisn)}</strong></div>
+    <div><span class="label">Kelas</span><strong>${esc(S.kelas)}</strong></div>
+    <div><span class="label">Kelompok Matdas</span><strong>${esc(S.kelompok)}</strong></div></div></section>`);
+
+  // Perjalanan
+  const kal = (R.kalimat || []).map(([t, em]) => em ? `<em>${esc(t)}</em>` : esc(t)).join("");
+  const J = R.jalan || [];
+  const jalan = J.map((it, k) => {
+    const ikon = it.jenis === "selesai" ? '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : esc(it.label || "");
+    const lanjut = J[k + 1] && J[k + 1].jenis === "nanti" ? " sebelum-nanti" : "";
+    return `<li class="${esc(it.jenis)}${lanjut}"><span class="titik">${ikon}</span><div><div class="nm">${esc(it.nama)}</div><div class="sb">${esc(it.sub)}</div></div></li>`;
+  }).join("");
+  h.push(`<section class="kartu"><h2>Perjalanan semester ini</h2>
+    <div class="utama"><p class="kalimat">${kal}</p>${R.pil ? `<span class="pil">${esc(R.pil)}</span>` : ""}${R.ket ? `<p class="kecil redup">${esc(R.ket)}</p>` : ""}</div>
+    ${J.length ? `<ol class="jalan">${jalan}</ol>` : ""}</section>`);
+
+  // Angka ringkas
+  const tot = (A.kelas || 0) + (A.mandiri || 0), jm = Math.floor(tot / 60), mn = Math.round(tot % 60);
+  h.push(`<section class="ubin-baris">
+    <div class="ubin"><span class="label">Level dituntaskan</span><span class="nilai">${esc(S.n_tuntas || 0)}</span><span class="ket">${A.lewat ? `+ ${esc(A.lewat)} level lolos tes awal` : "semester ini"}</span></div>
+    <div class="ubin"><span class="label">Pertemuan diikuti</span><span class="nilai">${esc(A.hadir || 0)}<small> / ${esc(A.nPert || 0)}</small></span><span class="ket">${A.pHadir == null ? "belum ada pertemuan" : `kehadiran ${esc(A.pHadir)}%`}</span></div>
+    <div class="ubin"><span class="label">Waktu berlatih</span><span class="nilai">${jm ? `${jm}<small> jam </small>` : ""}${mn}<small> mnt</small></span><span class="ket">${A.mandiri ? `${esc(jamTeks(A.mandiri))} latihan mandiri` : "di kelas"}</span></div>
+    <div class="ubin"><span class="label">Jawaban benar</span><span class="nilai">${A.pBenar == null ? "–" : `${esc(A.pBenar)}<small>%</small>`}</span><span class="ket">dari ${esc((A.n || 0).toLocaleString("id-ID"))} soal dikerjakan</span></div>
+  </section>`);
+
+  // Materi
+  const M = R.materi || [];
+  const kelasSt = (st) => st === "Sedang" ? "st sedang" : st === "Lolos tes awal" ? "st lewat" : "st";
+  h.push(`<section class="kartu"><h2>Materi yang dikuasai <small>1 kotak = 1 level</small></h2>
+    ${M.length ? `<table class="materi"><thead><tr><th>Materi</th><th>Keadaan</th><th style="text-align:right">Tuntas</th></tr></thead><tbody>${M.map((m) =>
+      `<tr><td>${esc(m.nama)}${(m.level || []).length ? `<div class="kotak">${m.level.map((st) => `<i class="${esc(st)}"></i>`).join("")}</div>` : ""}</td>
+       <td><span class="${kelasSt(m.st)}">${esc(m.st)}</span></td><td class="jml">${esc(m.jml)}</td></tr>`).join("")}</tbody></table>`
+      : '<p class="redup">Belum ada materi yang dilalui semester ini.</p>'}
+    <div class="legenda"><span><i class="t"></i>Dituntaskan</span><span><i class="d"></i>Lolos tes awal</span><span><i class="s"></i>Sedang dikerjakan</span><span><i></i>Belum</span></div></section>`);
+
+  // Kesungguhan berlatih
+  const P = R.pertemuan || [];
+  const maks = Math.max(60, Math.ceil(Math.max(0, ...P.map((p) => p.kelas + p.mandiri)) / 20) * 20);
+  h.push(`<section class="kartu"><h2>Kesungguhan berlatih <small>menit per pertemuan</small></h2>
+    <div class="legenda"><span><i class="t"></i>Di kelas (sesi Matdas)</span><span><i class="d"></i>Latihan mandiri</span></div>
+    ${P.length ? `<div class="grafik"><div class="sumbu"><span>${maks}</span><span>${Math.round(maks / 2)}</span><span>0</span></div>
+      <div class="batang" role="img" aria-label="Menit latihan tiap pertemuan">${P.map((p) =>
+        `<div title="Kelas ${p.kelas} mnt, mandiri ${p.mandiri} mnt"><b style="height:${(p.kelas / maks * 140).toFixed(1)}px"></b><u style="height:${(p.mandiri / maks * 140).toFixed(1)}px"></u></div>`).join("")}</div></div>
+      <div class="no">${P.map((_, k) => `<span>${k + 1}</span>`).join("")}</div>
+      <div><div class="label" style="margin-bottom:4px">Kehadiran</div><div class="hadir">${P.map((p, k) => `<i class="${p.hadir ? "" : "absen"}" title="Pertemuan ${k + 1}: ${p.hadir ? "hadir" : "tidak hadir"}">${p.hadir ? "" : "×"}</i>`).join("")}</div></div>` : ""}
+    <p class="kecil redup">${esc(R.hadirTeks)}</p></section>`);
+
+  // Asesmen
+  const As = R.asesmen;
+  const baris = (L, c) => `<table class="nilai-t">${(L || []).map((b) => `<tr><td>${esc(b.label)}</td>
+    <td class="bar"><span class="${(c ? !b.kuasai : b.rendah) ? "rendah" : ""}" style="--p:${b.n ? Math.round(b.benar * 100 / b.n) : 0}%"></span></td>
+    <td class="n">${esc(b.benar)}/${esc(b.n)}</td>${c ? `<td class="c">${b.kuasai ? "✓" : ""}</td>` : ""}</tr>`).join("")}</table>`;
+  h.push(`<section class="kartu"><h2>Hasil asesmen akhir semester <small>${As ? `Tes klaster Matdas, ${esc(As.tanggal)}` : "Tes klaster Matdas"}</small></h2>
+    ${As ? `<div class="tiga">
+      <div class="sub"><h3>${esc(As.judulKlaster)} <span class="skor">${esc(As.skor)}</span></h3>${baris(As.baris, true)}<p class="kecil redup">✓ dikuasai = benar paling sedikit 2/3 soal level itu</p></div>
+      <div class="sub">${As.umum ? `<h3>Tes Umum berhitung <span class="skor">${esc(As.umum.skor)}</span></h3>${baris(As.umum.baris, false)}<p class="kecil redup">Arsir = perlu latihan tambahan</p>`
+        : '<h3>Tes Umum berhitung</h3><p class="kecil redup">Belum mengerjakan Tes Umum.</p>'}</div>
+      <div class="sub putusan"><span class="label">Kesimpulan dari asesmen</span><strong>${esc(As.kes.judul)}</strong><p class="kecil">${esc(As.kes.isi)}</p><p class="kecil redup">Posisi semester genap ditinjau guru dari hasil ini.</p></div></div>`
+      : `<div class="sub putusan"><strong>Belum mengikuti tes klaster akhir semester.</strong><p class="kecil">Posisi semester genap mengikuti posisi latihan terakhir.</p></div>`}</section>`);
+
+  // Yang perlu dilatih
+  const L3 = (R.latih || []).length ? R.latih : [{ judul: "Tidak ada kesalahan berulang", sub: "", isi: "Pertahankan ketelitian saat berlatih." }];
+  h.push(`<section class="kartu"><h2>Yang masih perlu dilatih <small>dari kesalahan yang paling sering muncul</small></h2>
+    <div class="latih">${L3.slice(0, 3).map((x) => `<div class="butir"><b>${esc(x.judul)}</b>${x.sub ? `<span class="kecil redup">${esc(x.sub)}</span>` : ""}<p class="kecil">${esc(x.isi)}</p></div>`).join("")}</div></section>`);
+
+  // Langkah semester genap
+  h.push(`<section class="kartu"><h2>Langkah semester ${/ganjil/i.test(per.smt || "") ? "genap" : "berikutnya"}</h2>
+    <div class="dua"><div class="sub putusan"><span class="label">Mulai dari</span><strong>${esc(R.mulai)}</strong>${R.mulaiKet ? `<p class="kecil">${esc(R.mulaiKet)}</p>` : ""}</div>
+      <div class="sub"><span class="label">Untuk ${esc(S.panggil)}</span><ul class="kecil">${(R.saran || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div></div>
+    <p class="guru">“${esc(R.catatan)}”<span>Catatan guru Matematika Dasar${R.guru ? ` · ${esc(R.guru)}` : ""}</span></p></section>`);
+
+  h.push(`<section class="kartu istilah"><p><b>Level</b>: tahap latihan dari mudah ke sulit. <b>Tuntas</b>: selesai lewat latihan di aplikasi.
+    <b>Lolos tes awal</b>: sudah dikuasai saat tes awal. <b>Tes klaster</b>: asesmen akhir semester.</p></section>`);
+
+  h.push(`<footer class="kaki"><span>${esc(R.tempat || "Soreang")}, ${esc(tglPanjang(R.tanggal))} · Data dari aplikasi Matematika Dasar, ${esc(tglPanjang(per.dari))} – ${esc(tglPanjang(R.tanggal))}</span>
+    <button class="tombol garis" id="btn-keluar" type="button">Selesai</button></footer>`);
+
+  $("v-rapor").innerHTML = h.join("");
+  $("v-masuk").classList.add("hidden"); $("v-rapor").classList.remove("hidden");
+  $("btn-keluar").onclick = keluar;
+  if ($("pil-smt")) $("pil-smt").onchange = (e) => tampil(+e.target.value);
+  window.scrollTo(0, 0);
+}
+</script>
+</body>
+</html>

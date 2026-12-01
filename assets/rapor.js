@@ -5,7 +5,10 @@
    arsir sebagai pembeda), tanpa latar gelap, tanpa peringkat, tanpa kata TKA/UTBK.
    Server: mtd_rapor_data (angka per siswa), mtd_rapor_catatan_simpan, mtd_rapor_atur_simpan (admin);
    hasil tes klaster dari mtd_klaster_rekomendasi (RM, sudah dimuat tab Rekomendasi Semester).
-   Batas angka pemilih catatan (hadir/benar/mandiri) TIDAK dicetak di rapor (keputusan user 1 Des). */
+   Batas angka pemilih catatan (hadir/benar/mandiri) TIDAK dicetak di rapor (keputusan user 1 Des).
+   1 Des 2026 (keputusan user): rapor TIDAK dicetak massal; siswa melihatnya lewat link rapor.html (NISN + tanggal lahir).
+   Guru menekan "Terbitkan untuk siswa": isi rpSusun tiap siswa dibekukan ke server (mtd_rapor_terbitkan) dan
+   ditampilkan apa adanya oleh rapor.html. Unduh Word tetap ada sebagai cadangan. */
 "use strict";
 
 /* ---------- bank kalimat catatan guru (DISETUJUI user 30 Nov 2026) ---------- */
@@ -134,7 +137,7 @@ function rpIsiKalimat(kode, s, tes) {
 }
 
 /* ---------- keadaan halaman ---------- */
-const RP = { data: null, siswa: [], auto: {}, pilih: {}, cakupan: "kelompok", nilai: "" };
+const RP = { data: null, siswa: [], auto: {}, pilih: {}, terbit: {}, cakupan: "kelompok", nilai: "" };
 
 async function rpPilihan() {
   const sel = $("rp-pilih"); if (!sel) return;
@@ -159,7 +162,7 @@ async function rpPilihan() {
 async function rpMuat() {
   const nilai = $("rp-pilih").value, cak = $("rp-cakupan").value;
   if (!nilai) return toast("Pilih kelompok atau kelas.");
-  $("rp-isi").innerHTML = '<p class="redup">Memuat data rapor…</p>'; $("rp-unduh").disabled = $("rp-unduh-kelas").disabled = true;
+  $("rp-isi").innerHTML = '<p class="redup">Memuat data rapor…</p>'; rpTombol(false);
   $("rp-ringkas").textContent = (cak === "kelompok" ? "Kelompok " : "Kelas ") + nilai;
   try {
     if (!RM) RM = await rpc("mtd_klaster_rekomendasi", { p_pin: PIN });
@@ -175,10 +178,66 @@ async function rpMuat() {
     RP.auto[s.nisn] = kd + (((giliran[kunci] - 1) % 5) + 1);
     RP.pilih[s.nisn] = s.catatan || null;
   });
+  await rpMuatTerbit();
   rpGambar(); rpGambarAtur();
 }
 
 const rpKode = (s) => RP.pilih[s.nisn] || RP.auto[s.nisn];
+const rpTombol = (on) => ["rp-unduh", "rp-unduh-kelas", "rp-terbit", "rp-tarik"].forEach((id) => { if ($(id)) $(id).disabled = !on; });
+
+/* ---------- terbit untuk siswa (rapor.html) ---------- */
+async function rpMuatTerbit() {
+  RP.terbit = {};
+  if (!RP.siswa.length) return;
+  try { (await rpc("mtd_rapor_terbit_status", { p_pin: PIN, p_nisn: RP.siswa.map((s) => s.nisn) }) || []).forEach((x) => { RP.terbit[x.nisn] = x.terbit; }); }
+  catch (e) { toast("Status terbit gagal dimuat: " + e.message); }
+}
+const rpWaktu = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getDate()} ${RP_BULAN[d.getMonth()].slice(0, 3)} ${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`; };
+
+// Isi rapor yang dibekukan untuk siswa: hasil rpSusun tanpa data mentah, ditampilkan apa adanya oleh rapor.html.
+function rpIsiTerbit(s, opsi) {
+  const R = rpSusun(s, rpTes(s.nisn), RP.data.atur, opsi), per = RP.data.periode || {};
+  return { v: 1,
+    periode: { kode: per.kode, nama: per.nama || "", dari: per.dari, ta: (per.nama || "").split(" ")[0], smt: /genap/i.test(per.nama || "") ? "Semester Genap" : "Semester Ganjil" },
+    tanggal: opsi.tanggal, tempat: opsi.tempat,
+    siswa: { nama: s.nama, panggil: rpPanggil(s.nama), nisn: s.nisn, kelas: s.kelas, kelompok: s.kelompok, n_tuntas: s.n_tuntas || 0 },
+    angka: R.a, kalimat: R.kalimat, pil: R.pil, ket: R.ket, jalan: R.jalanItem,
+    materi: R.materi.map((m) => ({ nama: m.nama, st: m.st, jml: m.jml, level: (m.level || []).map((l) => l.st) })),
+    pertemuan: R.P.map((p) => ({ hadir: !!p.hadir, kelas: Math.round(p.kelas || 0), mandiri: Math.round(p.mandiri || 0) })),
+    hadirTeks: R.hadirTeks, asesmen: R.asesmen, latih: R.latih, mulai: R.mulai, mulaiKet: R.mulaiKet,
+    saran: R.saranSiswa, catatan: R.catatan, guru: R.guruNama };
+}
+
+async function rpTerbitkan(tombol) {
+  if (!RP.data || !RP.siswa.length) return toast("Pilih kelompok atau kelas lebih dulu.");
+  const L = RP.siswa, belum = L.filter((s) => rpBelumTerapkan(s, rpTes(s.nisn))).length;
+  const ulang = L.filter((s) => RP.terbit[s.nisn]).length;
+  if (!confirm(`Terbitkan rapor ${L.length} siswa (${RP.cakupan === "kelompok" ? "kelompok" : "kelas"} ${RP.nilai}) agar bisa dilihat siswa lewat link?`
+    + (ulang ? `\n\n${ulang} siswa sudah pernah diterbitkan; isinya diganti dengan yang sekarang.` : "")
+    + (belum ? `\n\nPerhatian: ${belum} siswa masih disarankan kembali tetapi posisinya belum dipindah (belum Terapkan).` : ""))) return;
+  const lama = tombol.textContent; tombol.disabled = true; tombol.textContent = "Menerbitkan…";
+  try {
+    const opsi = { ...rpOpsi(), ttdKosong: false };
+    let n = 0;
+    for (let i = 0; i < L.length; i += 40) {   // dikirim bertahap supaya permintaan tidak terlalu besar
+      const r = await rpc("mtd_rapor_terbitkan", { p_pin: PIN, p_isi: L.slice(i, i + 40).map((s) => ({ nisn: s.nisn, isi: rpIsiTerbit(s, opsi) })) });
+      n += (r && r.terbit) || 0;
+    }
+    await rpMuatTerbit(); rpGambar();
+    toast(`Rapor ${n} siswa diterbitkan. Bagikan link rapor ke siswa.`);
+  } catch (e) { console.error(e); toast("Gagal menerbitkan: " + e.message); await rpMuatTerbit(); rpGambar(); }
+  finally { tombol.textContent = lama; tombol.disabled = !RP.siswa.length; }
+}
+
+async function rpTarik(tombol) {
+  const L = RP.siswa.filter((s) => RP.terbit[s.nisn]);
+  if (!L.length) return toast("Belum ada rapor yang diterbitkan untuk siswa yang tampil.");
+  if (!confirm(`Batalkan terbitan rapor ${L.length} siswa? Siswa tidak bisa melihat rapornya sampai diterbitkan lagi.`)) return;
+  tombol.disabled = true;
+  try { const r = await rpc("mtd_rapor_tarik", { p_pin: PIN, p_nisn: L.map((s) => s.nisn) }); toast(`Terbitan ${(r && r.ditarik) || 0} rapor dibatalkan.`); }
+  catch (e) { toast("Gagal membatalkan: " + e.message); }
+  finally { await rpMuatTerbit(); rpGambar(); }
+}
 
 function rpGambar() {
   const L = RP.siswa;
@@ -190,16 +249,18 @@ function rpGambar() {
   };
   const tanpaTes = L.filter((s) => { const t = rpTes(s.nisn); return !t || !t.ikut; }).length;
   const belum = L.filter((s) => rpBelumTerapkan(s, rpTes(s.nisn))).length;
-  $("rp-isi").innerHTML = `<p class="kecil redup" style="margin:var(--j2) 0">${L.length} siswa · ${L.filter((s) => RP.pilih[s.nisn]).length} catatan dipilih guru, sisanya otomatis`
+  const nTerbit = L.filter((s) => RP.terbit[s.nisn]).length;
+  $("rp-isi").innerHTML = `<p class="kecil redup" style="margin:var(--j2) 0">${L.length} siswa · <b>${nTerbit ? `${nTerbit} sudah diterbitkan` : "belum diterbitkan"}</b> · ${L.filter((s) => RP.pilih[s.nisn]).length} catatan dipilih guru, sisanya otomatis`
     + `${tanpaTes ? ` · <b>${tanpaTes} siswa belum ikut tes klaster</b> (bagian asesmen di rapornya ditulis "belum mengikuti")` : ""}.</p>`
     + (belum ? `<p class="pesan" style="margin:var(--j2) 0">${belum} siswa masih <b>disarankan kembali</b> di Rekomendasi Semester tetapi posisinya belum dipindah. Rapor mereka menulis "Posisi tetap · perlu diperkuat". Bila guru memutuskan siswa mengulang, Terapkan dulu di atas, lalu tekan Muat ulang.</p>` : "")
-    + `<div class="gulir"><table class="tabel" id="t-rapor" data-beku="2"><thead><tr><th>No</th><th>Nama</th><th>Kelompok</th><th>Posisi semester genap</th><th>Catatan guru di rapor</th><th></th></tr></thead><tbody>${L.map((s, i) => {
+    + `<div class="gulir"><table class="tabel" id="t-rapor" data-beku="2"><thead><tr><th>No</th><th>Nama</th><th>Kelompok</th><th>Posisi semester genap</th><th>Catatan guru di rapor</th><th>Untuk siswa</th><th></th></tr></thead><tbody>${L.map((s, i) => {
       const kd = rpKode(s);
       return `<tr><td>${i + 1}</td><td><b>${esc(s.nama)}</b><br><span class="kecil redup">${esc(s.kelas)} · ${esc(s.nisn)}</span></td><td>${esc(s.kelompok)}</td>
         <td>${s.posisi ? esc(`${rpMateri(s.posisi.nama_tingkat)} · level ${s.posisi.level}`) : '<span class="redup">belum mulai</span>'}</td>
         <td style="min-width:320px"><select data-rpc="${esc(s.nisn)}" aria-label="Catatan guru ${esc(s.nama)}" style="max-width:100%">${opsiCatatan(s)}</select>
           <div class="kecil" style="margin-top:4px">“${esc(rpIsiKalimat(kd, s, rpTes(s.nisn)))}”</div></td>
-        <td><button class="garis kecil" data-rpu="${esc(s.nisn)}" title="Unduh rapor siswa ini saja">Unduh</button></td></tr>`;
+        <td class="kecil">${RP.terbit[s.nisn] ? `<b>Terbit</b><br><span class="redup">${esc(rpWaktu(RP.terbit[s.nisn]))}</span>` : '<span class="redup">Belum</span>'}</td>
+        <td><button class="garis kecil" data-rpu="${esc(s.nisn)}" title="Cadangan: unduh rapor Word siswa ini saja">Word</button></td></tr>`;
     }).join("")}</tbody></table></div>`;
   $("t-rapor").querySelectorAll("[data-rpc]").forEach((sel) => {
     sel.value = RP.pilih[sel.dataset.rpc] || "";
@@ -211,7 +272,7 @@ function rpGambar() {
     };
   });
   $("t-rapor").querySelectorAll("[data-rpu]").forEach((b) => b.onclick = () => rpUnduh(b, RP.siswa.filter((s) => s.nisn === b.dataset.rpu)));
-  $("rp-unduh").disabled = $("rp-unduh-kelas").disabled = false;
+  rpTombol(true); $("rp-tarik").disabled = !nTerbit;
   const nKelas = new Set(L.map((s) => s.kelas)).size;
   $("rp-ringkas").textContent = `${RP.cakupan === "kelompok" ? "Kelompok" : "Kelas"} ${RP.nilai} · ${L.length} siswa` + (RP.cakupan === "kelompok" ? ` dari ${nKelas} kelas` : "");
 }
@@ -677,6 +738,11 @@ async function rpUnduh(tombol, daftar) {
   $("rp-muat").onclick = () => rpMuat();
   $("rp-unduh").onclick = (ev) => rpUnduh(ev.currentTarget, RP.siswa);
   $("rp-unduh-kelas").onclick = (ev) => rpUnduhPerKelas(ev.currentTarget);
+  $("rp-terbit").onclick = (ev) => rpTerbitkan(ev.currentTarget);
+  $("rp-tarik").onclick = (ev) => rpTarik(ev.currentTarget);
+  const link = new URL("rapor.html", location.href).href;
+  $("rp-link").href = link; $("rp-link").textContent = link;
+  $("rp-salin").onclick = async () => { try { await navigator.clipboard.writeText(link); toast("Link rapor disalin."); } catch (e) { prompt("Salin link ini:", link); } };
   // Kelompok yang dipilih di atas halaman berlaku juga untuk rapor (bila tab Rekomendasi Semester sedang terbuka).
   $("pil-kelas").addEventListener("change", () => {
     if (!pilKel() || pilKel() === "-") return;

@@ -372,7 +372,20 @@ satu section Word per siswa) atau Unduh per baris untuk satu siswa. Logika di `a
 - Diuji 1 Des 2026: 13 uji Chrome dengan server tiruan (data sungguhan MD12-6, MD11-5, kelas 10-3); Word → PDF tepat 1 halaman
   per siswa (40/37/39), termasuk kasus terberat (18 materi + 10 baris tes klaster).
 
-## Ujian bersama (ratusan siswa sekaligus)
+### Dilihat siswa lewat link (1 Des 2026)
+
+Keputusan user 1 Des: rapor **tidak dicetak** massal; siswa membuka **`rapor.html`** dan memasukkan **NISN + tanggal lahir**
+(dicocokkan dengan `tka_siswa.tgl_lahir`). Siswa hanya melihat rapor yang sudah **diterbitkan** guru.
+
+- Guru/operator: kartu Rapor per siswa → tinjau & Terapkan rekomendasi, periksa catatan guru → **Terbitkan untuk siswa**
+  (semua siswa yang tampil). Isi `rpSusun` tiap siswa dibekukan ke `mtd_rapor_terbit` (per semester per siswa); ada perubahan
+  sesudahnya → Terbitkan lagi (menimpa). **Batalkan terbit** menghapus terbitan siswa yang tampil. Kolom "Untuk siswa" = waktu terbit.
+  Link untuk siswa + tombol Salin link ada di kartu. Unduh Word tetap ada sebagai **cadangan**.
+- Server (migrasi `database_tryout/.../20261201220000_matdas_rapor_terbit_lihat_siswa.sql`): `mtd_rapor_terbitkan`,
+  `mtd_rapor_tarik`, `mtd_rapor_terbit_status` (PIN, siswa kelompok sendiri), `mtd_rapor_lihat(p_nisn, p_tgl_lahir)` tanpa PIN.
+  Salah 8 kali dalam 15 menit untuk satu NISN → dikunci sementara (`mtd_rapor_coba`).
+- rapor.html menampilkan semua semester yang pernah diterbitkan (pilihan Semester bila lebih dari satu). Nama guru selalu tercetak.
+
 
 Diukur 4 Okt 2026 di server Supabase Tryout (paket gratis, Tokyo) dengan 800 siswa tiruan
 dalam 24 kelompok:

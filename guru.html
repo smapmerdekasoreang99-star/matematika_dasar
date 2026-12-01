@@ -928,7 +928,8 @@ body.lihat .ubah { display: none !important; }
         </div>
         <!-- Rapor per siswa untuk siswa & orang tua (1 Des 2026), logika di assets/rapor.js -->
         <div class="kartu" id="rp-kartu"><h2>Rapor per siswa</h2>
-          <p class="redup kecil" style="margin-top:0">Rapor perkembangan Matematika Dasar untuk siswa dan orang tua: satu lembar Folio (215 × 330 mm) per siswa dalam satu berkas Word, siap dicetak. Tinjau rekomendasi di atas dan <b>Terapkan</b> lebih dulu, karena kesimpulan asesmen dan "Mulai dari" di rapor mengikuti posisi siswa saat rapor diunduh. Catatan guru dipilih otomatis dari kalimat siap pakai; ganti per siswa bila perlu (pilihan langsung tersimpan).</p>
+          <p class="redup kecil" style="margin-top:0">Rapor perkembangan Matematika Dasar untuk siswa dan orang tua, <b>dilihat siswa lewat link</b> (tidak dicetak). Tinjau rekomendasi di atas dan <b>Terapkan</b> lebih dulu, periksa catatan guru (otomatis dari kalimat siap pakai; ganti per siswa bila perlu, pilihan langsung tersimpan), lalu tekan <b>Terbitkan untuk siswa</b>. Isi rapor dibekukan saat diterbitkan; bila ada perubahan sesudahnya, tekan Terbitkan lagi. Siswa membuka link di bawah dan memasukkan NISN + tanggal lahir.</p>
+          <div class="baris kecil" id="rp-link-baris" style="flex-wrap:wrap;gap:var(--j2);align-items:center;margin-bottom:var(--j2)"><span>Link untuk siswa:</span><a id="rp-link" target="_blank" rel="noopener" style="word-break:break-all"></a><button class="garis kecil" id="rp-salin" type="button">Salin link</button></div>
           <style>
             #rp-kartu .rp-alat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--j3);margin-top:var(--j3)}
             @media (max-width:760px){#rp-kartu .rp-alat{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -948,8 +949,10 @@ body.lihat .ubah { display: none !important; }
             <span class="kecil redup" id="rp-ringkas">Memuat siswa mengikuti kelompok yang dipilih.</span>
             <span class="tumbuh"></span>
             <button class="garis" id="rp-muat" title="Ambil ulang data rapor dari server">Muat ulang</button>
-            <button class="btn-unduh" data-fmt="docx" id="rp-unduh-kelas" disabled title="Satu berkas Word untuk tiap kelas (rombel) di kelompok ini">Unduh per kelas</button>
-            <button class="btn-unduh utama" data-fmt="docx" id="rp-unduh" disabled title="Rapor semua siswa yang tampil dalam satu berkas, satu lembar Folio per siswa">Unduh rapor</button>
+            <button class="btn-unduh" data-fmt="docx" id="rp-unduh-kelas" disabled title="Cadangan: satu berkas Word untuk tiap kelas (rombel) di kelompok ini">Word per kelas</button>
+            <button class="btn-unduh" data-fmt="docx" id="rp-unduh" disabled title="Cadangan: rapor semua siswa yang tampil dalam satu berkas Word, satu lembar Folio per siswa">Unduh Word</button>
+            <button class="garis" id="rp-tarik" disabled title="Siswa yang tampil tidak bisa melihat rapornya lagi sampai diterbitkan ulang">Batalkan terbit</button>
+            <button class="utama" id="rp-terbit" disabled title="Simpan rapor semua siswa yang tampil supaya bisa dilihat siswa lewat link">Terbitkan untuk siswa</button>
           </div>
           <div id="rp-isi"></div>
           <details id="rp-atur" class="hidden" style="margin-top:var(--j3)"><summary class="kecil"><b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan</summary><div id="rp-atur-isi"></div></details>
@@ -4170,7 +4173,7 @@ window.addEventListener("resize", () => { clearTimeout(ukurT); ukurT = setTimeou
 /* ----------------------------------------------------------- mulai */
 (() => { const p = ssGet(KUNCI_PIN, null); if (p) masuk(p, true); })();
 </script>
-<script src="assets/rapor.js?v=4"></script>
+<script src="assets/rapor.js?v=5"></script>
 <script>
 /* Tombol mata di kotak PIN (13 Okt 2026): ketuk untuk melihat PIN yang diketik, ketuk lagi untuk menyembunyikan.
    Berdiri sendiri (gaya disisipkan di sini) supaya sama di semua aplikasi. Kotak PIN ditandai data-lihat. */
