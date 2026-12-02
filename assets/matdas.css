@@ -105,7 +105,8 @@ table.tabel tr.klik:hover td { background: var(--emas-kabut); }
    halus, tipografi judul serif, tabel rapi. Berlaku untuk siswa dan guru.
    ===================================================================== */
 body { background: radial-gradient(1200px 380px at 50% -120px, rgba(194,148,51,.10), transparent 70%), var(--kertas); background-attachment: fixed; }
-.atas { background: linear-gradient(120deg, #17222F 0%, var(--gelap) 45%, #26374B 100%); border-bottom: 3px solid var(--emas);
+:root { --mapel: #2F6FC0; } /* penanda Matdas: biru (bukan hijau tes kemajuan) */
+.atas { background: linear-gradient(120deg, #17222F 0%, var(--gelap) 45%, #26374B 100%); border-bottom: 4px solid var(--mapel, var(--emas)); /* penanda mapel */
   box-shadow: 0 2px 14px rgba(20,30,42,.22); padding: 10px var(--j4); }
 .atas img { height: 40px; width: 40px; object-fit: contain; background: rgba(255,255,255,.08); border-radius: 50%; padding: 3px;
   box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
