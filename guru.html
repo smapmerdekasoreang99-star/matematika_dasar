@@ -3446,6 +3446,7 @@ async function muatRekom() {
   for (const r of RM) {
     if (!(r.nisn in RM_PILIH)) RM_PILIH[r.nisn] = r.target ? rmLv(r.target.tingkat, r.target.level) : "tetap";
     if (!(r.nisn in RM_CENTANG)) RM_CENTANG[r.nisn] = !!r.target && !r.luar_tahapan;
+    if (r.dikunci) { RM_CENTANG[r.nisn] = false; RM_PILIH[r.nisn] = "tetap"; }   // 2 Des 2026: posisi dikunci (mtd_rekom_kunci)
   }
   gambarRekom();
 }
@@ -3461,27 +3462,27 @@ function gambarRekom() {
       `<option value="${esc(rmLv(g.tingkat, g.dari))}">${esc(namaTingkat(g.tingkat))} · level ${g.dari}</option>`));
     const lv = (r.level || []).map((g) => `<span class="lencana ${g.kuasai ? "baik" : "buruk"}" title="${esc(g.tingkat_nama)}: ${g.benar} dari ${g.n} benar">${esc(rmLevelTeks(g))}</span>`).join(" ");
     const um = r.umum ? `<b>${r.umum.nilai}</b>${(r.umum.materi || []).filter((m) => m.benar * 3 < m.n * 2).length ? `<br><span class="kecil redup">lemah: ${esc(r.umum.materi.filter((m) => m.benar * 3 < m.n * 2).map((m) => m.materi).join(", "))}</span>` : ""}` : '<span class="redup">–</span>';
-    return `<tr><td><input type="checkbox" data-rmc="${esc(r.nisn)}" ${RM_CENTANG[r.nisn] ? "checked" : ""} ${r.ikut ? "" : "disabled"} aria-label="Pilih ${esc(r.nama)}"></td>
+    return `<tr><td><input type="checkbox" data-rmc="${esc(r.nisn)}" ${RM_CENTANG[r.nisn] ? "checked" : ""} ${r.ikut && !r.dikunci ? "" : "disabled"} aria-label="Pilih ${esc(r.nama)}"></td>
       <td><b>${esc(r.nama)}</b><br><span class="kecil redup">${esc(r.kelas)} · ${esc(r.nisn)}</span></td><td>${esc(r.kelompok)}${r.tahapan ? `<br><span class="kecil redup">tahapan ${esc(r.tahapan)}</span>` : ""}</td>
       <td>${esc(rmPosisiTeks(r.posisi))}</td><td>${lv || '<span class="redup">–</span>'}</td>
-      <td><b>${esc(rmSaranTeks[r.saran] || r.saran)}</b><br><span class="kecil redup">${esc(r.alasan)}</span>${r.luar_tahapan ? '<br><span class="lencana emas">di luar tahapan</span>' : ""}</td>
-      <td>${r.ikut ? `<select data-rmp="${esc(r.nisn)}" aria-label="Posisi semester depan ${esc(r.nama)}">${opsi.join("")}</select>` : '<span class="redup">–</span>'}</td><td>${um}</td></tr>`;
+      <td><b>${esc(rmSaranTeks[r.saran] || r.saran)}</b><br><span class="kecil redup">${esc(r.alasan)}</span>${r.luar_tahapan ? '<br><span class="lencana emas">di luar tahapan</span>' : ""}${r.dikunci ? '<br><span class="lencana buruk" title="Posisi siswa ini dikunci; tidak ikut dipindah">🔒 posisi dikunci</span>' : ""}</td>
+      <td>${r.ikut ? `<select data-rmp="${esc(r.nisn)}" ${r.dikunci ? "disabled" : ""} aria-label="Posisi semester depan ${esc(r.nama)}">${opsi.join("")}</select>` : '<span class="redup">–</span>'}</td><td>${um}</td></tr>`;
   }).join("")}</tbody>`;
   $("t-rekom").querySelectorAll("[data-rmp]").forEach((s) => { s.value = RM_PILIH[s.dataset.rmp]; s.onchange = () => { RM_PILIH[s.dataset.rmp] = s.value; RM_CENTANG[s.dataset.rmp] = s.value !== "tetap"; gambarRekom(); }; });
   $("t-rekom").querySelectorAll("[data-rmc]").forEach((c) => c.onchange = () => { RM_CENTANG[c.dataset.rmc] = c.checked; rmHitung(); });
   rmHitung();
 }
 function rmHitung() {
-  const L = rmTampil().filter((r) => r.ikut), n = L.filter((r) => RM_CENTANG[r.nisn]).length;
+  const L = rmTampil().filter((r) => r.ikut && !r.dikunci), n = L.filter((r) => RM_CENTANG[r.nisn]).length;
   $("rm-n").textContent = n ? ` ${n} siswa dicentang` : "";
   $("rm-semua").checked = L.length > 0 && n === L.length;
 }
 $("rm-saring").onchange = () => gambarRekom();
 $("rm-muat").onclick = () => muatRekom();
-$("rm-semua").onchange = (ev) => { rmTampil().filter((r) => r.ikut).forEach((r) => { RM_CENTANG[r.nisn] = ev.target.checked; }); gambarRekom(); };
+$("rm-semua").onchange = (ev) => { rmTampil().filter((r) => r.ikut && !r.dikunci).forEach((r) => { RM_CENTANG[r.nisn] = ev.target.checked; }); gambarRekom(); };
 $("rm-terapkan").onclick = async () => {
   // Hanya siswa yang tampil (kelompok & saringan sekarang) yang diterapkan.
-  const L = rmTampil().filter((r) => r.ikut && RM_CENTANG[r.nisn] && RM_PILIH[r.nisn] && RM_PILIH[r.nisn] !== "tetap");
+  const L = rmTampil().filter((r) => r.ikut && !r.dikunci && RM_CENTANG[r.nisn] && RM_PILIH[r.nisn] && RM_PILIH[r.nisn] !== "tetap");
   const nTetap = rmTampil().filter((r) => r.ikut && RM_CENTANG[r.nisn] && RM_PILIH[r.nisn] === "tetap").length;
   if (!L.length) return toast(nTetap ? "Siswa yang dicentang semuanya Tetap; tidak ada posisi yang perlu diubah." : "Centang siswa yang posisinya akan dipindah.");
   const daftar = L.slice(0, 15).map((r) => { const [t, l] = RM_PILIH[r.nisn].split("|"); return `• ${r.nama}: ${rmPosisiTeks(r.posisi)} → ${namaTingkat(t)} level ${l}`; }).join("\n");
@@ -3490,7 +3491,7 @@ $("rm-terapkan").onclick = async () => {
   try {
     const r = await rpc("mtd_klaster_terapkan", { p_pin: PIN, p_pilih: L.map((x) => { const [t, l] = RM_PILIH[x.nisn].split("|"); return { nisn: x.nisn, tingkat: t, level: +l }; }) });
     L.forEach((x) => { RM_CENTANG[x.nisn] = false; delete RM_PILIH[x.nisn]; });
-    toast(`Posisi ${r.diatur} siswa dipindah.`); await muatRekom();
+    toast(`Posisi ${r.diatur} siswa dipindah.${r.dilewati ? ` ${r.dilewati} siswa berposisi terkunci dilewati.` : ""}`); await muatRekom();
   } catch (e) { toast("Gagal menerapkan: " + e.message); }
   finally { b.disabled = false; }
 };
