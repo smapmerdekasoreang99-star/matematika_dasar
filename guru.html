@@ -1119,7 +1119,7 @@ body.lihat .ubah { display: none !important; }
           <div><h2>4. Untuk siswa tertentu</h2><p>Diatur lewat menu Sesi Kegiatan. Pilihan siswa mengalahkan pilihan kelompok.</p></div></div>
         <ol class="langkah-siswa">
           <li>Buka <b>Sesi Kegiatan</b>, saring kelompok atau cari siswa, lalu centang.</li>
-          <li>Di bilah bawah, pilih <b>Aturan</b> atau <b>Tahapan</b>, lalu tekan <b>Terapkan</b> di barisnya.</li>
+          <li>Di bilah bawah, tekan <b>Atur aturan &amp; tahapan</b>, pilih <b>Aturan</b> atau <b>Tahapan</b>, lalu tekan <b>Terapkan</b>.</li>
           <li>Untuk mengembalikan, pilih <b>Ikut kelompok</b>.</li>
         </ol>
       </section>
@@ -3281,7 +3281,7 @@ const SEKSI = [
     { k: "durasi_menit", jenis: "angka", satuan: "menit", min: 5, maks: 180, l: "Lama satu sesi", s: "Bawaan lama sesi saat guru membuka sesi kelompok (siswa selesai bersama sesi kelompok), dan lama satu kali latihan mandiri. Saat masuk lagi siswa melanjutkan dari nomor terakhirnya." },
     { k: "mulai", jenis: "pilih", l: "Titik awal siswa baru", s: "Hanya berlaku untuk siswa yang belum pernah masuk.",
       pilih: [["awal", "Dari Penjumlahan Dasar", "Semua siswa mulai dari tingkat pertama MD10"], ["kelas", "Sesuai tingkat kelompoknya", "Mis. kelompok MD11 mulai dari tingkat pertama MD11"]] },
-  ], catatan: "Ingin satu tingkat, satu kelompok, atau beberapa siswa mulai dari tingkat dan level tertentu? Buka <b>Sesi Kegiatan</b>, saring tingkat/kelompok, centang siswanya, lalu di bilah bawah pilih <b>Tahapan umum</b> dan <b>Mulai dari</b>. Centang <i>hanya yang belum pernah masuk</i> agar siswa yang sudah maju tidak tergeser. Untuk satu siswa juga bisa lewat <b>Analisis siswa → Pindahkan posisi</b>." },
+  ], catatan: "Ingin satu tingkat, satu kelompok, atau beberapa siswa mulai dari tingkat dan level tertentu? Buka <b>Sesi Kegiatan</b>, saring tingkat/kelompok, centang siswanya, lalu di bilah bawah tekan <b>Atur aturan &amp; tahapan</b> dan pilih <b>Tahapan umum</b> dan <b>Mulai dari</b>. Centang <i>hanya yang belum pernah masuk</i> agar siswa yang sudah maju tidak tergeser. Untuk satu siswa juga bisa lewat <b>Analisis siswa → Pindahkan posisi</b>." },
 ];
 const SEMUA_ATUR = SEKSI.flatMap((s) => s.baris);
 
