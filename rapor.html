@@ -159,6 +159,7 @@ i.s { background: var(--emas); border-color: var(--emas) !important; }
 .guru span { display: block; font-style: normal; font-size: 12.5px; color: var(--tinta-2); margin-top: 4px; }
 .istilah { font-size: 12.5px; color: var(--tinta-2); }
 .istilah b { color: var(--tinta); }
+.kaki .dicetak { font-size: 11.5px; font-style: italic; }
 .kaki { font-size: 12px; color: var(--tinta-3); text-align: center; display: grid; gap: 8px; justify-items: center; }
 .pilih-smt { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .pilih-smt select { height: 36px; border-radius: 8px; border: 1px solid var(--garis); padding: 0 8px; background: #fff; }
@@ -340,12 +341,14 @@ function tampil(i) {
   h.push(`<section class="kartu"><h2>Langkah semester ${/ganjil/i.test(per.smt || "") ? "genap" : "berikutnya"}</h2>
     <div class="dua"><div class="sub putusan"><span class="label">Mulai dari</span><strong>${esc(R.mulai)}</strong>${R.mulaiKet ? `<p class="kecil">${esc(R.mulaiKet)}</p>` : ""}</div>
       <div class="sub"><span class="label">Untuk ${esc(S.panggil)}</span><ul class="kecil">${(R.saran || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div></div>
-    <p class="guru">“${esc(R.catatan)}”<span>Catatan guru Matematika Dasar${R.guru ? ` · ${esc(R.guru)}` : ""}</span></p></section>`);
+    <p class="guru">“${esc(R.catatan)}”<span>Catatan guru Matematika Dasar</span></p></section>`);
 
   h.push(`<section class="kartu istilah"><p><b>Level</b>: tahap latihan dari mudah ke sulit. <b>Tuntas</b>: selesai lewat latihan di aplikasi.
     <b>Lolos tes awal</b>: sudah dikuasai saat tes awal. <b>Tes klaster</b>: asesmen akhir semester.</p></section>`);
 
   h.push(`<footer class="kaki"><span>${esc(R.tempat || "Soreang")}, ${esc(tglPanjang(R.tanggal))} · Data dari aplikasi Matematika Dasar, ${esc(tglPanjang(per.dari))} – ${esc(tglPanjang(R.tanggal))}</span>
+    ${R.guru ? `<span>Guru Matematika Dasar: <b>${esc(R.guru)}</b></span>` : ""}
+    <em class="dicetak">Dicetak dari sistem Matematika Dasar</em>
     <button class="tombol garis" id="btn-keluar" type="button">Selesai</button></footer>`);
 
   $("v-rapor").innerHTML = h.join("");

@@ -218,7 +218,7 @@ async function rpTerbitkan(tombol) {
     + (belum ? `\n\nPerhatian: ${belum} siswa masih disarankan kembali tetapi posisinya belum dipindah (belum Terapkan).` : ""))) return;
   const lama = tombol.textContent; tombol.disabled = true; tombol.textContent = "Menerbitkan…";
   try {
-    const opsi = { ...rpOpsi(), ttdKosong: false };
+    const opsi = rpOpsi();
     let n = 0;
     for (let i = 0; i < L.length; i += 40) {   // dikirim bertahap supaya permintaan tidak terlalu besar
       const r = await rpc("mtd_rapor_terbitkan", { p_pin: PIN, p_isi: L.slice(i, i + 40).map((s) => ({ nisn: s.nisn, isi: rpIsiTerbit(s, opsi) })) });
@@ -492,7 +492,7 @@ function rpSusun(s, tes, atur, opsi) {
   const mulaiKet = berikut.length ? `Berikutnya: ${berikut.map((b) => rpMateri(b.nama)).join(", ")}.` : (s.tahapan ? "Mengikuti tahapan khusus dari guru." : "");
   const guruNama = (() => {
     const L = s.guru || [];
-    if (opsi.ttdKosong || !L.length) return "";
+    if (!L.length) return "";
     return (G && G.nama && L.includes(G.nama)) ? G.nama : L[0];
   })();
   return { s, a, kd, keadaan, kalimat, pil, ket, jalanItem, materi, P, hadirTeks, asesmen, latih,
@@ -676,15 +676,10 @@ async function rpBuatDocx(daftar, opsi) {
     out.push(par([run("Level", { size: 13, bold: true }), run(": tahap latihan dari mudah ke sulit.  ", { size: 13, color: T2 }), run("Tuntas", { size: 13, bold: true }),
       run(": selesai lewat latihan di aplikasi.  ", { size: 13, color: T2 }), run("Lolos tes awal", { size: 13, bold: true }), run(": sudah dikuasai saat tes awal.  ", { size: 13, color: T2 }),
       run("Tes klaster", { size: 13, bold: true }), run(": asesmen akhir semester.", { size: 13, color: T2 })], { border: { top: garis(GR2, 4) }, before: 40 }));
-    // Tanda tangan: hanya guru Matematika Dasar (keputusan user 1 Des: tanpa tanda tangan orang tua)
-    const tt = [5470, 5471];
-    out.push(tabel(tt, [
-      baris([sel(teks(""), tt[0]), sel(teks(`${opsi.tempat}, ${rpTgl(opsi.tanggal)}`, { size: 15, color: T2, align: AlignmentType.CENTER }), tt[1], { mt: 100 })]),
-      baris([sel(teks(""), tt[0]), sel(teks("Guru Matematika Dasar", { size: 15, color: T2, align: AlignmentType.CENTER }), tt[1])]),
-      baris([sel(teks(""), tt[0]), sel(teks(""), tt[1])], { h: 900 }),
-      baris([sel(teks(""), tt[0]),
-        sel(teks(R.guruNama || "..............................................", { size: 15, bold: !!R.guruNama, align: AlignmentType.CENTER }), tt[1])]),
-    ]));
+    // Tanpa ruang tanda tangan (keputusan user 5 Des): tempat/tanggal, nama guru Matdas, keterangan kecil miring.
+    out.push(par(run(`${opsi.tempat}, ${rpTgl(opsi.tanggal)}`, { size: 15, color: T2 }), { align: AlignmentType.RIGHT, before: 120 }));
+    if (R.guruNama) out.push(par([run("Guru Matematika Dasar: ", { size: 15, color: T2 }), run(R.guruNama, { size: 15, bold: true })], { align: AlignmentType.RIGHT, before: 20 }));
+    out.push(par(run("Dicetak dari sistem Matematika Dasar", { size: 13, italics: true, color: T3 }), { align: AlignmentType.RIGHT, before: 20 }));
     out.push(par([run(`Data dari aplikasi Matematika Dasar, ${rpTgl(per.dari)} – ${rpTgl(opsi.tanggal)}`, { size: 12, color: T3 }), run("\tSMA Plus Merdeka Soreang", { size: 12, color: T3 })],
       { border: { top: garis(GR2, 4) }, before: 90, tabs: [{ type: TabStopType.RIGHT, position: W }] }));
     return out;
@@ -699,7 +694,7 @@ async function rpBuatDocx(daftar, opsi) {
   return Packer.toBlob(doc);
 }
 
-const rpOpsi = () => ({ tanggal: $("rp-tgl").value || new Date().toISOString().slice(0, 10), tempat: "Soreang", ttdKosong: $("rp-ttd").value === "1" });
+const rpOpsi = () => ({ tanggal: $("rp-tgl").value || new Date().toISOString().slice(0, 10), tempat: "Soreang" });
 // Satu berkas Word per kelas (rombel) untuk siswa kelompok yang tampil, diunduh berurutan.
 async function rpUnduhPerKelas(tombol) {
   if (!RP.data || !RP.siswa.length) return toast("Pilih kelompok lebih dulu.");
