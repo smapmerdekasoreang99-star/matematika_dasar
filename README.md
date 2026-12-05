@@ -367,7 +367,7 @@ satu section Word per siswa) atau Unduh per baris untuk satu siswa. Logika di `a
   per kelompok), boleh diganti per siswa → `mtd_rapor_catatan` (per semester, simpan kode A1..G5 saja).
 - Admin (Pengaturan rapor): target materi per MD10/MD11/MD12 (patokan di atas/sesuai/perlu dikejar; tidak untuk siswa bertahapan
   khusus) + batas pemilih catatan (hadir 70%, benar 60%, mandiri 120 mnt; **tidak dicetak**) → `mtd_pengaturan` kunci `rapor`.
-- Aturan isi: tanpa TKA/UTBK ("Persiapan TKA/UTBK" → "Materi Gabungan"), tanpa peringkat, tanpa tanda tangan: cukup tempat/tanggal + tulisan kecil miring "Dicetak dari sistem Matematika Dasar" (Word & link; 5 Des); nama guru Matdas ditulis tanpa ruang tanda tangan
+- Aturan isi: tanpa TKA/UTBK ("Persiapan TKA/UTBK" → "Materi Gabungan"), tanpa peringkat, tanpa tanda tangan: cukup tempat/tanggal + tulisan kecil miring "Dicetak dari sistem Matematika Dasar" (Word & link; 5 Des); nama SEMUA guru pembimbing kelompok ditulis (mis. "A dan B") tanpa ruang tanda tangan; kehadiran sebelum aplikasi (unggah Excel admin di Pengaturan rapor, tabel mtd_hadir_awal) dijumlahkan ke total pertemuan & persentase; Tes Umum TIDAK dimasukkan ke rapor (keputusan user 5 Des; hanya di Rekomendasi Semester untuk guru, kini juga dari paket gabungan)
   (nama guru kelompok; pilihan "nama guru ditulis tangan"), hemat tinta (biru tua + abu-abu, emas aksen, arsir), tanpa latar gelap.
 - Diuji 1 Des 2026: 13 uji Chrome dengan server tiruan (data sungguhan MD12-6, MD11-5, kelas 10-3); Word → PDF tepat 1 halaman
   per siswa (40/37/39), termasuk kasus terberat (18 materi + 10 baris tes klaster).

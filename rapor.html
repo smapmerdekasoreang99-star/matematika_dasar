@@ -325,10 +325,8 @@ function tampil(i) {
     <td class="bar"><span class="${(c ? !b.kuasai : b.rendah) ? "rendah" : ""}" style="--p:${b.n ? Math.round(b.benar * 100 / b.n) : 0}%"></span></td>
     <td class="n">${esc(b.benar)}/${esc(b.n)}</td>${c ? `<td class="c">${b.kuasai ? "✓" : ""}</td>` : ""}</tr>`).join("")}</table>`;
   h.push(`<section class="kartu"><h2>Hasil asesmen akhir semester <small>${As ? `Tes klaster Matdas, ${esc(As.tanggal)}` : "Tes klaster Matdas"}</small></h2>
-    ${As ? `<div class="tiga">
+    ${As ? `<div class="dua">
       <div class="sub"><h3>${esc(As.judulKlaster)} <span class="skor">${esc(As.skor)}</span></h3>${baris(As.baris, true)}<p class="kecil redup">✓ dikuasai = benar paling sedikit 2/3 soal level itu</p></div>
-      <div class="sub">${As.umum ? `<h3>Tes Umum berhitung <span class="skor">${esc(As.umum.skor)}</span></h3>${baris(As.umum.baris, false)}<p class="kecil redup">Arsir = perlu latihan tambahan</p>`
-        : '<h3>Tes Umum berhitung</h3><p class="kecil redup">Belum mengerjakan Tes Umum.</p>'}</div>
       <div class="sub putusan"><span class="label">Kesimpulan dari asesmen</span><strong>${esc(As.kes.judul)}</strong><p class="kecil">${esc(As.kes.isi)}</p><p class="kecil redup">Posisi semester genap ditinjau guru dari hasil ini.</p></div></div>`
       : `<div class="sub putusan"><strong>Belum mengikuti tes klaster akhir semester.</strong><p class="kecil">Posisi semester genap mengikuti posisi latihan terakhir.</p></div>`}</section>`);
 

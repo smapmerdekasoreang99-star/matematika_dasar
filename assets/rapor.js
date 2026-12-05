@@ -73,7 +73,6 @@ const rpTgl = (iso) => { const d = new Date(String(iso).slice(0, 10) + "T00:00:0
 const RP_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const rpJam = (mnt) => { mnt = Math.round(mnt || 0); return mnt < 60 ? [0, mnt] : [Math.floor(mnt / 60), mnt % 60]; };
 const rpJamTeks = (mnt) => { const [j, m] = rpJam(mnt); return j ? `${j} jam${m ? ` ${m} mnt` : ""}` : `${m} mnt`; };
-const rpUmumNama = (m) => String(m || "").replace(/\s*\([^)]*\)\s*$/, "");
 const rpKelasDari = (kel) => (String(kel || "").match(/MD\s*(\d{2})/i) || [])[1] || "";
 
 /* ---------- keadaan siswa & catatan otomatis ---------- */
@@ -90,12 +89,14 @@ function rpPatokan(s, atur) {
   return { st, kelas: kls, target: rpMateriKode(kode) };
 }
 
+// Kehadiran sebelum memakai aplikasi (diunggah admin, 5 Des 2026) ikut dijumlahkan ke total pertemuan & persentase.
 function rpAngka(s) {
-  const P = s.pertemuan || [], hadir = P.filter((p) => p.hadir).length;
+  const P = s.pertemuan || [], aw = s.hadir_awal || null, appHadir = P.filter((p) => p.hadir).length;
+  const hadir = appHadir + ((aw && aw.hadir) || 0), nPert = P.length + ((aw && aw.pert) || 0);
   const kelas = P.reduce((a, p) => a + (p.kelas || 0), 0), mandiri = P.reduce((a, p) => a + (p.mandiri || 0), 0);
   const lewat = (s.jalan || []).reduce((a, m) => a + m.level.filter((l) => l.st === "d").length, 0);
   const n = (s.jawab && s.jawab.n) || 0, benar = (s.jawab && s.jawab.benar) || 0;
-  return { hadir, nPert: P.length, pHadir: P.length ? Math.round(hadir * 100 / P.length) : null, kelas, mandiri, lewat, n, benar,
+  return { hadir, nPert, pHadir: nPert ? Math.round(hadir * 100 / nPert) : null, appHadir, appPert: P.length, awal: aw, kelas, mandiri, lewat, n, benar,
     pBenar: n ? Math.round(benar * 100 / n) : null };
 }
 
@@ -296,7 +297,20 @@ function rpGambarAtur() {
       <label class="kecil">Ketelitian bila benar di bawah (%)<br><input type="number" min="0" max="100" id="rp-b-benar" value="${b.benar}" style="width:90px"></label>
       <label class="kecil">Rajin mandiri bila paling sedikit (menit)<br><input type="number" min="0" max="10000" id="rp-b-mandiri" value="${b.mandiri}" style="width:90px"></label>
       <button class="kecil" id="rp-atur-simpan">Simpan pengaturan rapor</button>
+    </div>
+    <div style="margin-top:var(--j3);padding-top:var(--j3);border-top:1px solid var(--garis)">
+      <b class="kecil">Kehadiran sebelum memakai aplikasi</b>
+      <p class="kecil redup" style="margin:4px 0 var(--j2)">Unduh templat (semua siswa Matdas aktif; isian yang sudah tersimpan ikut tampil), isi kolom <b>Pertemuan sebelum aplikasi</b> dan <b>Hadir sebelum aplikasi</b>, lalu unggah. Angka ini dijumlahkan ke total pertemuan dan persentase kehadiran di rapor. Kosongkan kedua kolom untuk menghapus isian siswa itu. Rapor yang sudah diterbitkan perlu <b>diterbitkan lagi</b> agar angka baru tampil.</p>
+      <div class="baris" style="flex-wrap:wrap;gap:var(--j2);align-items:center">
+        <button class="kecil garis btn-unduh" data-fmt="xlsx" id="rp-ha-unduh" type="button">Unduh templat (.xlsx)</button>
+        <button class="kecil" id="rp-ha-pilih" type="button">Unggah isian (.xlsx)</button>
+        <input type="file" id="rp-ha-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        <span class="kecil redup" id="rp-ha-info"></span>
+      </div>
     </div>`;
+  $("rp-ha-unduh").onclick = (ev) => rpHadirAwalTemplat(ev.currentTarget);
+  $("rp-ha-pilih").onclick = () => $("rp-ha-file").click();
+  $("rp-ha-file").onchange = (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) rpHadirAwalUnggah(f); };
   $("rp-atur-simpan").onclick = async () => {
     const v = { target: {}, batas: { hadir: +$("rp-b-hadir").value, benar: +$("rp-b-benar").value, mandiri: +$("rp-b-mandiri").value } };
     document.querySelectorAll("[data-rpt]").forEach((s) => { v.target[s.dataset.rpt] = s.value || null; });
@@ -306,6 +320,68 @@ function rpGambarAtur() {
       toast("Pengaturan rapor tersimpan.");
     } catch (e) { toast("Gagal menyimpan: " + e.message); }
   };
+}
+
+/* ---------- kehadiran sebelum aplikasi (admin, Excel) ---------- */
+const RP_HA_KOLOM = ["No", "NISN", "Nama", "Kelas", "Kelompok Matdas", "Pertemuan sebelum aplikasi", "Hadir sebelum aplikasi"];
+async function rpHadirAwalTemplat(tombol) {
+  const lama = tombol.textContent; tombol.disabled = true; tombol.textContent = "Menyiapkan…";
+  try {
+    const d = await rpc("mtd_hadir_awal_daftar", { p_pin: PIN }), L = d.siswa || [];
+    await unduhBukuXLSX({ namaBerkas: `Kehadiran_Sebelum_Aplikasi_Matdas_${tglBerkas()}.xlsx`, judulBuku: "Kehadiran Sebelum Aplikasi", lembar: [{
+      nama: "Kehadiran", judul: "Kehadiran Matdas sebelum memakai aplikasi", sub: `Periode ${d.periode}`,
+      info: [["Cara isi", "Isi dua kolom terakhir dengan bilangan bulat; Hadir tidak boleh lebih dari Pertemuan. Kosongkan keduanya untuk menghapus. Jangan ubah kolom NISN."]],
+      kolom: [{ t: RP_HA_KOLOM[0], w: 6, rata: "center" }, { t: RP_HA_KOLOM[1], w: 14, rata: "center", fmt: "@" }, { t: RP_HA_KOLOM[2], w: 34 },
+        { t: RP_HA_KOLOM[3], w: 10, rata: "center" }, { t: RP_HA_KOLOM[4], w: 12, rata: "center" },
+        { t: RP_HA_KOLOM[5], w: 14, rata: "center", tebal: true }, { t: RP_HA_KOLOM[6], w: 14, rata: "center", tebal: true }],
+      baris: L.map((s, i) => [i + 1, String(s.nisn), s.nama, s.kelas, s.kelompok, s.pert == null ? "" : s.pert, s.hadir == null ? "" : s.hadir]), beku: 0 }] });
+    $("rp-ha-info").textContent = `Templat ${L.length} siswa diunduh; ${L.filter((s) => s.pert != null).length} sudah berisi.`;
+  } catch (e) { console.error(e); toast("Gagal menyiapkan templat: " + e.message); }
+  finally { tombol.disabled = false; tombol.textContent = lama; }
+}
+async function rpHadirAwalUnggah(berkas) {
+  const info = $("rp-ha-info");
+  try {
+    info.textContent = "Membaca berkas…";
+    const ExcelJS = await muatExcelJS(), wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await berkas.arrayBuffer());
+    const nilai = (c) => { let v = c && c.value; if (v && typeof v === "object") v = v.result !== undefined ? v.result : v.richText ? v.richText.map((t) => t.text).join("") : v.text !== undefined ? v.text : ""; return v == null ? "" : String(v).trim(); };
+    const norm = (t) => t.toLowerCase().replace(/\s+/g, " ");
+    let ws = null, rJudul = 0, kol = {};
+    for (const w of wb.worksheets) {
+      for (let r = 1; r <= Math.min(w.rowCount, 40) && !rJudul; r++) {
+        const row = w.getRow(r), k = {};
+        for (let c = 1; c <= Math.max(row.cellCount, 10); c++) { const t = norm(nilai(row.getCell(c))); RP_HA_KOLOM.forEach((h, i) => { if (t === norm(h)) k[i] = c; }); }
+        if (k[1] && k[5] && k[6]) { ws = w; rJudul = r; kol = k; }
+      }
+      if (ws) break;
+    }
+    if (!ws) throw new Error("Kolom NISN / Pertemuan sebelum aplikasi / Hadir sebelum aplikasi tidak ditemukan. Pakai templat yang diunduh dari sini.");
+    const isi = [], salah = [], lihat = new Set();
+    const angka = (t) => (t === "" || t === "–" || t === "-") ? null : /^\d+$/.test(t) ? +t : NaN;
+    for (let r = rJudul + 1; r <= ws.rowCount; r++) {
+      const row = ws.getRow(r); let nisn = nilai(row.getCell(kol[1])).replace(/\s/g, "");
+      if (!/^\d+$/.test(nisn)) continue;   // baris kosong / keterangan di bawah tabel
+      if (/^\d{1,9}$/.test(nisn)) nisn = nisn.padStart(10, "0");   // NISN yang berubah jadi angka (nol depan hilang)
+      const p = angka(nilai(row.getCell(kol[5]))), h = angka(nilai(row.getCell(kol[6]))), nama = kol[2] ? nilai(row.getCell(kol[2])) : nisn;
+      if (lihat.has(nisn)) { salah.push(`baris ${r}: NISN ${nisn} muncul dua kali`); continue; }
+      lihat.add(nisn);
+      if (Number.isNaN(p) || Number.isNaN(h)) salah.push(`baris ${r} (${nama}): isi dengan bilangan bulat`);
+      else if ((p == null) !== (h == null)) salah.push(`baris ${r} (${nama}): isi keduanya atau kosongkan keduanya`);
+      else if (p != null && p > 200) salah.push(`baris ${r} (${nama}): pertemuan ${p} terlalu banyak (maks 200)`);
+      else if (p != null && h > p) salah.push(`baris ${r} (${nama}): hadir ${h} lebih dari pertemuan ${p}`);
+      else isi.push({ nisn, pert: p, hadir: h });
+    }
+    if (salah.length) { info.textContent = ""; alert(`Berkas belum bisa disimpan (${salah.length} masalah):\n\n` + salah.slice(0, 15).join("\n") + (salah.length > 15 ? `\n… dan ${salah.length - 15} lagi` : "")); return; }
+    const nIsi = isi.filter((x) => x.pert != null).length;
+    if (!isi.length) { info.textContent = "Tidak ada baris siswa di berkas."; return; }
+    if (!confirm(`Simpan kehadiran sebelum aplikasi?\n\n${nIsi} siswa berisi angka, ${isi.length - nIsi} siswa kosong (isian lamanya, bila ada, dihapus).`)) { info.textContent = ""; return; }
+    info.textContent = "Menyimpan…";
+    const r = await rpc("mtd_hadir_awal_simpan", { p_pin: PIN, p_isi: isi });
+    info.textContent = `Tersimpan: ${r.simpan} siswa${r.hapus ? `, ${r.hapus} dihapus` : ""}.`;
+    toast("Kehadiran sebelum aplikasi tersimpan. Terbitkan lagi rapor yang sudah diterbitkan.");
+    if (RP.data) await rpMuat();
+  } catch (e) { console.error(e); info.textContent = ""; toast("Gagal: " + e.message); }
 }
 
 /* ---------- gambar kecil (kanvas → PNG) untuk Word ---------- */
@@ -456,7 +532,12 @@ function rpSusun(s, tes, atur, opsi) {
   // Pertemuan
   const P = s.pertemuan || [];
   const absen = P.map((p, i) => p.hadir ? null : i + 1).filter(Boolean);
-  const hadirTeks = !P.length ? "Belum ada pertemuan tercatat." : `Hadir ${a.hadir} dari ${P.length} pertemuan.` + (absen.length ? ` Tidak hadir: pertemuan ${absen.join(", ")}.` : " Selalu hadir.")
+  const hA = a.awal && a.awal.pert ? a.awal : null;
+  const hadirTeks = (!a.nPert ? "Belum ada pertemuan tercatat."
+    : !hA ? `Hadir ${a.hadir} dari ${P.length} pertemuan.` + (absen.length ? ` Tidak hadir: pertemuan ${absen.join(", ")}.` : " Selalu hadir.")
+    : `Hadir ${a.hadir} dari ${a.nPert} pertemuan: ${hA.hadir} dari ${hA.pert} sebelum memakai aplikasi`
+      + (P.length ? `, ${a.appHadir} dari ${P.length} sejak memakai aplikasi (lihat grafik).` + (absen.length ? ` Tidak hadir di aplikasi: pertemuan ${absen.join(", ")}.` : "") : ".")
+      + (a.hadir === a.nPert ? " Selalu hadir." : ""))
     + (a.mandiri ? ` Latihan mandiri ${rpJamTeks(a.mandiri)}.` : "");
   // Asesmen
   let asesmen = null;
@@ -475,8 +556,8 @@ function rpSusun(s, tes, atur, opsi) {
       tanggal: tgl ? `${RP_HARI[tgl.getDay()]}, ${tgl.getDate()} ${RP_BULAN[tgl.getMonth()]} ${tgl.getFullYear()}` : "",
       judulKlaster: `Tes materi awal (${tk.map((k) => rpMateri((lv.find((g) => g.tingkat === k) || {}).tingkat_nama)).join(", ")})`,
       skor: `${lv.reduce((x, g) => x + g.benar, 0)}/${lv.reduce((x, g) => x + g.n, 0)}`, baris,
-      umum: tes.umum ? { skor: `${(tes.umum.materi || []).reduce((x, m) => x + m.benar, 0)}/${(tes.umum.materi || []).reduce((x, m) => x + m.n, 0)}`,
-        baris: (tes.umum.materi || []).map((m) => ({ label: rpUmumNama(m.materi), benar: m.benar, n: m.n, rendah: m.benar * 3 < m.n * 2 })) } : null,
+      // 5 Des 2026 (keputusan user): Tes Umum TIDAK dimasukkan ke rapor (Word & link); tetap terlihat guru di Rekomendasi Semester.
+      umum: null,
       kes,
     };
   }
@@ -490,10 +571,10 @@ function rpSusun(s, tes, atur, opsi) {
   const p = s.posisi;
   const mulai = !p ? "Menunggu penempatan guru" : p.selesai ? "Tahapan sudah tamat" : `${rpMateri(p.nama_tingkat)}, level ${p.level}`;
   const mulaiKet = berikut.length ? `Berikutnya: ${berikut.map((b) => rpMateri(b.nama)).join(", ")}.` : (s.tahapan ? "Mengikuti tahapan khusus dari guru." : "");
+  // Semua guru pembimbing kelompok (5 Des, user: MD10-1 dibimbing 2 guru → keduanya ditulis).
   const guruNama = (() => {
-    const L = s.guru || [];
-    if (!L.length) return "";
-    return (G && G.nama && L.includes(G.nama)) ? G.nama : L[0];
+    const L = (s.guru || []).filter(Boolean);
+    return L.length <= 1 ? (L[0] || "") : `${L.slice(0, -1).join(", ")} dan ${L[L.length - 1]}`;
   })();
   return { s, a, kd, keadaan, kalimat, pil, ket, jalanItem, materi, P, hadirTeks, asesmen, latih,
     mulai, mulaiKet, saranSiswa: RAPOR_SARAN[keadaan] || RAPOR_SARAN.B,
@@ -635,10 +716,8 @@ async function rpBuatDocx(daftar, opsi) {
     let kartu;
     if (As) {
       kartu = [
-        sel([kartuJudul(As.judulKlaster, As.skor), barisNilai(As.baris, true), teks("✓ dikuasai = benar paling sedikit 2/3 soal level itu", { size: 12, color: T2, before: 30 })], tW[0], { borders: kotak(), ml: 100, mr: 100, mt: 50, mb: 50 }),
-        sel(teks(""), tW[1]),
-        sel(As.umum ? [kartuJudul("Tes Umum berhitung", As.umum.skor), barisNilai(As.umum.baris, false), teks("Arsir = perlu latihan tambahan", { size: 12, color: T2, before: 30 })]
-          : [kartuJudul("Tes Umum berhitung"), teks("Belum mengerjakan Tes Umum.", { size: 14, color: T2 })], tW[2], { borders: kotak(), ml: 100, mr: 100, mt: 50, mb: 50 }),
+        // Tanpa kartu Tes Umum (keputusan user 5 Des): kartu tes klaster mengisi tiga kolom pertama.
+        sel([kartuJudul(As.judulKlaster, As.skor), barisNilai(As.baris, true), teks("✓ dikuasai = benar paling sedikit 2/3 soal level itu", { size: 12, color: T2, before: 30 })], tW[0] + tW[1] + tW[2], { span: 3, borders: kotak(), ml: 100, mr: 100, mt: 50, mb: 50 }),
         sel(teks(""), tW[3]),
         sel([label("Kesimpulan dari asesmen"), teks(As.kes.judul, { size: 20, bold: true, color: NAVY, before: 30 }), teks(As.kes.isi, { size: 14, before: 40 }),
           teks("Posisi semester genap ditinjau guru dari hasil ini.", { size: 12, color: T2, before: 50 })], tW[4], { borders: kotak(NAVY, 10), shade: PUCAT, ml: 120, mr: 100, mt: 60, mb: 50 }),
