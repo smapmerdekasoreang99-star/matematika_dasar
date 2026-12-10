@@ -316,7 +316,7 @@ function tampil(i) {
       <div class="batang" role="img" aria-label="Menit latihan tiap pertemuan">${P.map((p) =>
         `<div title="Kelas ${p.kelas} mnt, mandiri ${p.mandiri} mnt"><b style="height:${(p.kelas / maks * 140).toFixed(1)}px"></b><u style="height:${(p.mandiri / maks * 140).toFixed(1)}px"></u></div>`).join("")}</div></div>
       <div class="no">${P.map((_, k) => `<span>${k + 1}</span>`).join("")}</div>
-      <div><div class="label" style="margin-bottom:4px">Kehadiran</div><div class="hadir">${P.map((p, k) => `<i class="${p.hadir ? "" : "absen"}" title="Pertemuan ${k + 1}: ${p.hadir ? "hadir" : "tidak hadir"}">${p.hadir ? "" : "×"}</i>`).join("")}</div></div>` : ""}
+      <div><div class="label" style="margin-bottom:4px">Kehadiran</div><div class="hadir">${P.map((p, k) => `<i class="${p.hadir ? "" : "absen"}" title="Pertemuan ${k + 1}: ${p.hadir ? "hadir" : "tidak hadir" + ({ S: " (sakit)", I: " (izin)", A: " (tanpa keterangan)" }[p.alasan] || "")}">${p.hadir ? "" : esc(p.alasan || "×")}</i>`).join("")}</div></div>` : ""}
     <p class="kecil redup">${esc(R.hadirTeks)}</p></section>`);
 
   // Asesmen

@@ -1039,6 +1039,15 @@ body.lihat .ubah { display: none !important; }
           <span class="ubah">Centang siswa (atau kotak di kepala tabel untuk semua yang tampil) untuk memilih <b>aturan</b> dan <b>tahapan</b> mereka, termasuk tingkat dan level awal (<b>Mulai dari</b>), atau untuk <b>menghapus data latihannya</b>. Pilihan di sini mengalahkan pilihan kelompok.</span>
           Ketuk nama untuk melihat analisisnya.</p>
       </div>
+      <!-- 10 Des 2026 (C1): kehadiran per pertemuan (= hari guru membuka sesi kelas) + alasan tidak hadir S/I/A untuk rapor -->
+      <section class="kartu hidden" id="hd-kartu">
+        <h2>Kehadiran sesi kelas</h2>
+        <p class="redup kecil">Pertemuan = hari guru membuka sesi kelas kelompok. Pilih alasan untuk siswa yang tidak hadir —
+          <b>S</b> sakit, <b>I</b> izin, <b>A</b> tanpa keterangan. Alasan ikut tertulis di rapor.</p>
+        <div class="daftar-alat"><select id="hd-kel" aria-label="Kelompok"></select><select id="hd-tgl" aria-label="Pertemuan"></select>
+          <button class="garis kecil" id="hd-muat">Muat ulang</button></div>
+        <div id="hd-isi"></div>
+      </section>
     </div>
 
     <!-- Analisis siswa -->
@@ -1220,6 +1229,7 @@ async function masuk(pin, diam) {
     $("dl-kelompok").value = "";
     if ($("dl-kelompok").selectedIndex < 0) $("dl-kelompok").selectedIndex = 0;
     aturTingkat();
+    $("hd-kel").innerHTML = ""; muatHadir();
     isiSasaranAtur(); bukaTab("daftar"); muatKelas(); gambarTingkat(); gambarSinkron(); isiPilihPosisi(); muatJalur(true); muatProfil(true); muatMandiriDaftar().then(() => { if (typeof gambarKelompokAturan === "function") gambarKelompokAturan(); });
   } catch (e) {
     if (diam) return;
@@ -1728,7 +1738,54 @@ function aturTingkat() {
   el.disabled = satu; if (satu) el.value = "";
   el.title = satu ? "Saringan tingkat hanya bisa dipakai saat memilih semua" : "";
 }
-$("dl-kelompok").onchange = () => { aturTingkat(); muatDaftar(); gambarSesi(); };
+$("dl-kelompok").onchange = () => { aturTingkat(); muatDaftar(); gambarSesi(); const k = $("dl-kelompok").value; if (k && [...$("hd-kel").options].some((o) => o.value === k) && $("hd-kel").value !== k) { $("hd-kel").value = k; muatHadir(); } };
+
+/* ---- Kehadiran sesi kelas & alasan tidak hadir (10 Des 2026, C1) ---- */
+const HD_AL = { S: "Sakit", I: "Izin", A: "Tanpa keterangan" };
+let HD = null, hdKe = 0;
+async function muatHadir(tglPilih) {
+  const kartu = $("hd-kartu"), kel = (G && G.kelompok) || [];
+  if (!MODE_MD || !kel.length) { kartu.classList.add("hidden"); return; }
+  kartu.classList.remove("hidden");
+  if (!$("hd-kel").options.length) {
+    $("hd-kel").innerHTML = kel.map((k) => `<option>${esc(k)}</option>`).join("");
+    const k0 = $("dl-kelompok").value; if (kel.includes(k0)) $("hd-kel").value = k0;
+  }
+  const ke = ++hdKe, k = $("hd-kel").value;
+  $("hd-isi").innerHTML = '<p class="redup kecil">Memuat…</p>';
+  try { const r = await rpc("mtd_hadir_pertemuan", { p_pin: PIN, p_kelompok: k }); if (ke !== hdKe) return; HD = r; HD.kel = k; }
+  catch (e) { if (ke === hdKe) $("hd-isi").innerHTML = `<p class="kecil buruk-teks">${esc(e.message)}</p>`; return; }
+  const P = HD.pertemuan.map((p, i) => ({ ...p, ke: i + 1 })).reverse();
+  const tglLb = (t) => new Date(t + "T00:00:00").toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short" });
+  $("hd-tgl").innerHTML = P.length ? P.map((p) => `<option value="${p.tgl}">${esc(tglLb(p.tgl))} · pertemuan ${p.ke}</option>`).join("") : '<option value="">Belum ada pertemuan</option>';
+  if (tglPilih && P.some((p) => p.tgl === tglPilih)) $("hd-tgl").value = tglPilih;
+  gambarHadir();
+}
+function gambarHadir() {
+  const el = $("hd-isi"), t = $("hd-tgl").value;
+  if (!HD || !t) { el.innerHTML = '<p class="redup kecil">Belum ada pertemuan semester ini. Pertemuan tercatat begitu guru membuka sesi kelas.</p>'; return; }
+  const S = HD.siswa, absen = S.filter((x) => !x.hadir.includes(t)), al = (x) => x.alasan[t] || "";
+  const hit = (a) => absen.filter((x) => al(x) === a).length, belum = absen.filter((x) => !al(x)).length;
+  const hariIni = t === new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+  el.innerHTML = `<p class="kecil" style="margin:var(--j2) 0">Hadir <b>${S.length - absen.length}</b> dari ${S.length} siswa · tidak hadir <b>${absen.length}</b>${absen.length ? ` (S ${hit("S")} · I ${hit("I")} · A ${hit("A")}${belum ? ` · <b class="buruk-teks">${belum} belum diberi alasan</b>` : ""})` : ""}${hariIni ? " · <span class=\"redup\">pertemuan hari ini — siswa yang datang belakangan otomatis pindah ke hadir</span>" : ""}</p>
+    ${absen.length ? `<div class="gulir"><table class="tabel"><thead><tr><th>No</th><th>Nama</th><th>Kelas</th><th>Alasan tidak hadir</th></tr></thead><tbody>${absen.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.nama)}</td><td>${esc(x.kelas || "")}</td>
+      <td><select data-hd="${esc(x.nisn)}" aria-label="Alasan ${esc(x.nama)}"><option value="">— belum —</option>${Object.entries(HD_AL).map(([k, v]) => `<option value="${k}" ${al(x) === k ? "selected" : ""}>${k} · ${v}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table></div>
+      ${belum && !hariIni ? `<div class="baris" style="margin-top:var(--j2)"><button class="garis kecil" id="hd-sisa">Sisanya = Tanpa keterangan (${belum})</button></div>` : ""}` : '<p class="redup kecil">Semua siswa hadir.</p>'}`;
+  el.querySelectorAll("[data-hd]").forEach((sel) => sel.onchange = () => simpanHadir([sel.dataset.hd], sel.value));
+  if ($("hd-sisa")) $("hd-sisa").onclick = () => { const n = absen.filter((x) => !al(x)).map((x) => x.nisn); if (n.length && confirm(`Tandai ${n.length} siswa yang belum diberi alasan sebagai Tanpa keterangan (A)?`)) simpanHadir(n, "A"); };
+}
+async function simpanHadir(nisn, a) {
+  const t = $("hd-tgl").value;
+  try {
+    await rpc("mtd_alasan_simpan", { p_pin: PIN, p_kelompok: HD.kel, p_tgl: t, p_nisn: nisn, p_alasan: a || null });
+    HD.siswa.forEach((x) => { if (nisn.includes(x.nisn)) { if (a) x.alasan[t] = a; else delete x.alasan[t]; } });
+    toast(a ? `Alasan disimpan: ${HD_AL[a]}${nisn.length > 1 ? ` (${nisn.length} siswa)` : ""}` : "Alasan dihapus");
+  } catch (e) { toast(e.message); }
+  gambarHadir();
+}
+$("hd-kel").onchange = () => muatHadir();
+$("hd-tgl").onchange = gambarHadir;
+$("hd-muat").onclick = () => muatHadir($("hd-tgl").value);
 $("dl-muat").onclick = () => { muatDaftar(); muatSesi(); };
 $("dl-status").onchange = () => { gambarDaftar(); gambarSesi(); };
 $("dl-tingkat").onchange = () => { gambarDaftar(); gambarSesi(); };

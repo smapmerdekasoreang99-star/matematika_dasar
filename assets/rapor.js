@@ -531,7 +531,9 @@ function rpSusun(s, tes, atur, opsi) {
   }
   // Pertemuan
   const P = s.pertemuan || [];
-  const absen = P.map((p, i) => p.hadir ? null : i + 1).filter(Boolean);
+  // 10 Des 2026: alasan tidak hadir (S/I/A) diisi guru di Sesi Kegiatan → ditulis di samping nomor pertemuan
+  const ALS = { S: "sakit", I: "izin", A: "tanpa keterangan" };
+  const absen = P.map((p, i) => p.hadir ? null : (i + 1) + (p.alasan && ALS[p.alasan] ? ` (${ALS[p.alasan]})` : "")).filter(Boolean);
   const hA = a.awal && a.awal.pert ? a.awal : null;
   const hadirTeks = (!a.nPert ? "Belum ada pertemuan tercatat."
     : !hA ? `Hadir ${a.hadir} dari ${P.length} pertemuan.` + (absen.length ? ` Tidak hadir: pertemuan ${absen.join(", ")}.` : " Selalu hadir.")
