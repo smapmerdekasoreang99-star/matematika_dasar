@@ -1285,6 +1285,25 @@ function bunyiAlarm() {
 function hentiAlarm() { if (ALARM_NODE) { try { ALARM_NODE.stop(); } catch (e) { /* sudah berhenti */ } ALARM_NODE = null; } }
 
 let pergiPada = 0, diamPantau = false;
+/* APLIKASI SISWA (APK Android) — 10 Des 2026, permintaan user. Hanya bila halaman dibuka di APK (window.MerdekaApp);
+   di peramban biasa tidak ada yang berubah. Selama sesi kelas yang diawasi (latihanJalan): APK menyematkan layar,
+   memblokir tangkapan layar & menjaga layar menyala; dilepas saat sesi selesai / halaman latihan ditutup.
+   Latihan mandiri & uji coba guru tidak dikunci. Melepas sematan/layar terbagi tidak dikunci khusus: bila siswa lalu
+   pergi, aturan keluar halaman yang ada (server mtd_lapor_keluar) mencatatnya dengan lama yang sebenarnya. */
+const APK = window.MerdekaApp || null;
+let APK_AKTIF = false, APK_TENANG = 0;   // sampai APK_TENANG: blur karena dialog "Sematkan aplikasi?" tidak dihitung keluar
+function aturAPK() {
+  if (!APK) return;
+  const p = latihanJalan();
+  if (p === APK_AKTIF) return;
+  APK_AKTIF = p;
+  try { if (p) { APK_TENANG = Date.now() + 6000; APK.mulaiUjian(); } else APK.selesaiUjian(); } catch (e) { /* abaikan */ }
+}
+if (APK) {
+  setInterval(aturAPK, 1000);
+  // APK meminta sematan lagi setelah dilepas → dialognya juga tidak dihitung keluar
+  window.addEventListener("merdeka-app", (e) => { if (APK_AKTIF && e.detail && e.detail.jenis === "sematan_lepas") APK_TENANG = Date.now() + 6000; });
+}
 // Latihan mandiri (di luar sesi kelompok) tidak diawasi keluar halamannya, seperti English Reading.
 const latihanJalan = () => !!(S && !S.uji && S.mode !== "mandiri" && akhirSesi && !$("v-latih").classList.contains("hidden"));
 /* 10 Des 2026 (keputusan user, dibawa dari Asesmen Bersama): selama sesi kelompok yang diawasi teks soal tidak bisa dipilih,
@@ -1297,7 +1316,7 @@ document.addEventListener("selectionchange", () => {
   if (!document.body.classList.contains("tanpa-pilih")) return;
   const sel = getSelection(); if (sel && sel.rangeCount && !sel.isCollapsed && !bolehPilih(sel.anchorNode)) sel.removeAllRanges();
 });
-function pergi() { if (diamPantau || pergiPada || !latihanJalan()) return; pergiPada = Date.now(); bunyiAlarm(); }
+function pergi() { if (diamPantau || pergiPada || !latihanJalan()) return; if (!document.hidden && Date.now() < APK_TENANG) return; pergiPada = Date.now(); bunyiAlarm(); }
 async function kembali() {
   if (!pergiPada) return;
   const d = Math.round((Date.now() - pergiPada) / 1000);
