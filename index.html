@@ -1321,6 +1321,43 @@ window.addEventListener("pagehide", pergi);
 document.addEventListener("contextmenu", (e) => { if (latihanJalan()) e.preventDefault(); });
 document.addEventListener("copy", (e) => { if (latihanJalan()) e.preventDefault(); });
 
+/* 10 Des 2026 (keputusan user, dibawa dari Asesmen Bersama): LAYAR TETAP MENYALA selama sesi kelas/kelompok yang diawasi,
+   supaya layar yang mati sendiri (siswa ngotret/membaca lama tanpa menyentuh HP) tidak tercatat sebagai keluar halaman.
+   Screen Wake Lock; cadangan video senyap berulang (assets/layar-nyala.js, NoSleep.js MIT) untuk iPhone lama.
+   Latihan mandiri & uji coba guru tidak. Dilepas begitu sesi selesai / halaman latihan ditutup. */
+let WL = null, WL_VID = null, WL_SEDANG = false;
+const perluLayar = () => !document.hidden && latihanJalan();
+function muatVideoLayar() {
+  if (window.LAYAR_NYALA_MEDIA) return Promise.resolve();
+  return new Promise((ok, no) => { const s = document.createElement("script"); s.src = "assets/layar-nyala.js?v=1"; s.onload = ok; s.onerror = () => { s.remove(); no(new Error("muat")); }; document.head.appendChild(s); });
+}
+async function aturLayar() {
+  if (!perluLayar()) { lepasLayar(); return; }
+  if (WL_SEDANG) return; WL_SEDANG = true;
+  try {
+    if (navigator.wakeLock && navigator.wakeLock.request) {
+      if (WL && !WL.released) return;
+      try { WL = await navigator.wakeLock.request("screen"); WL.addEventListener("release", () => { WL = null; }); if (!perluLayar()) lepasLayar(); return; }
+      catch (e) { /* mis. mode hemat baterai → cadangan video */ }
+    }
+    if (WL_VID && !WL_VID.paused) return;
+    try {
+      await muatVideoLayar();
+      if (!WL_VID) {
+        const v = document.createElement("video"); v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.muted = true; v.loop = true; v.setAttribute("title", "Layar tetap menyala");
+        v.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
+        [["webm", LAYAR_NYALA_MEDIA.webm], ["mp4", LAYAR_NYALA_MEDIA.mp4]].forEach(([t, u]) => { const so = document.createElement("source"); so.src = u; so.type = "video/" + t; v.appendChild(so); });
+        document.body.appendChild(v); WL_VID = v;
+      }
+      await WL_VID.play(); if (!perluLayar()) lepasLayar();
+    } catch (e) { /* ditolak sampai siswa menyentuh layar → dicoba lagi saat disentuh */ }
+  } finally { WL_SEDANG = false; }
+}
+function lepasLayar() { if (WL) { try { WL.release(); } catch (e) { /* abaikan */ } WL = null; } if (WL_VID && !WL_VID.paused) { try { WL_VID.pause(); } catch (e) { /* abaikan */ } } }
+document.addEventListener("visibilitychange", () => { aturLayar(); });
+["pointerdown", "touchstart"].forEach((ev) => document.addEventListener(ev, () => { if (perluLayar() && !(WL && !WL.released) && !(WL_VID && !WL_VID.paused)) aturLayar(); }, { passive: true }));
+setInterval(() => { const pegang = (WL && !WL.released) || (WL_VID && !WL_VID.paused); if (perluLayar() !== !!pegang) aturLayar(); }, 2000);
+
 function tirai(kunci, ikon, judul, isi, aksi) {
   $("tirai").classList.toggle("kunci", kunci);
   $("t-ikon").textContent = ikon; $("t-judul").textContent = judul; $("t-isi").innerHTML = isi; $("t-aksi").innerHTML = aksi;
