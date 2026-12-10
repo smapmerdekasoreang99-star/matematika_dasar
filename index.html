@@ -1316,6 +1316,21 @@ async function kembali() {
 ["pointerdown", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, siapAlarm, { passive: true }));
 document.addEventListener("visibilitychange", () => (document.hidden ? pergi() : kembali()));
 window.addEventListener("blur", pergi);
+
+/* 10 Des 2026 (dibawa dari halaman ujian): tombol/gerakan KEMBALI Android selama sesi kelas tidak meninggalkan halaman
+   (dulu halaman ditinggalkan → terhitung keluar & bisa terkunci). Latihan mandiri & uji coba guru tidak diubah. */
+let JAGA_KEMBALI = false;
+function pesanKembali() {
+  let t = document.getElementById("pesan-kembali");
+  if (!t) { t = document.createElement("div"); t.id = "pesan-kembali"; t.setAttribute("role", "status");
+    t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#122033;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:90vw;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.25)";
+    document.body.appendChild(t); }
+  t.textContent = "Tombol Kembali tidak dipakai selama sesi kelas"; t.hidden = false;
+  clearTimeout(pesanKembali.t); pesanKembali.t = setTimeout(() => { t.hidden = true; }, 2600);
+}
+function jagaKembali() { if (JAGA_KEMBALI || !latihanJalan()) return; try { history.pushState({ jaga: 1 }, ""); JAGA_KEMBALI = true; } catch (e) { /* abaikan */ } }
+window.addEventListener("popstate", () => { JAGA_KEMBALI = false; if (latihanJalan()) { jagaKembali(); pesanKembali(); } });
+setInterval(jagaKembali, 1000);
 window.addEventListener("focus", kembali);
 window.addEventListener("pagehide", pergi);
 document.addEventListener("contextmenu", (e) => { if (latihanJalan()) e.preventDefault(); });
