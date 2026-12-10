@@ -1301,8 +1301,8 @@ function aturAPK() {
 }
 if (APK) {
   setInterval(aturAPK, 1000);
-  // APK meminta sematan lagi setelah dilepas → dialognya juga tidak dihitung keluar
-  window.addEventListener("merdeka-app", (e) => { if (APK_AKTIF && e.detail && e.detail.jenis === "sematan_lepas") APK_TENANG = Date.now() + 6000; });
+  // APK 0.5 memberi tahu setiap kali menampilkan dialog sematan ("minta_sematan") → blur dari dialog itu tidak dihitung keluar
+  window.addEventListener("merdeka-app", (e) => { const j = e.detail && e.detail.jenis; if (APK_AKTIF && (j === "sematan_lepas" || j === "minta_sematan")) APK_TENANG = Date.now() + 6000; });
 }
 // Latihan mandiri (di luar sesi kelompok) tidak diawasi keluar halamannya, seperti English Reading.
 const latihanJalan = () => !!(S && !S.uji && S.mode !== "mandiri" && akhirSesi && !$("v-latih").classList.contains("hidden"));
