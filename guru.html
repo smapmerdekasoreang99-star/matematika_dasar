@@ -2432,7 +2432,8 @@ const ATUR_KHUSUS = [
     { k: "maks_keluar", l: "Batas keluar halaman", t: "angka", sat: "kali", min: 0, maks: 20 },
     { k: "toleransi_keluar", l: "Abaikan keluar di bawah", t: "angka", sat: "detik", min: 0, maks: 120 },
     { k: "lama_keluar", l: "Keluar lebih lama dari ini langsung dikunci", t: "angka", sat: "detik", min: 0, maks: 600, s: "10 Des 2026, seperti Asesmen Bersama. 0 = mati." },
-    { k: "kode_buka", l: "Kode buka kunci", t: "kode" } ] },
+    { k: "kode_buka", l: "Kode buka kunci", t: "kode" },
+    { k: "wajib_apk", l: "Wajib Aplikasi Siswa", t: "ya", on: "Wajib", off: "Boleh peramban biasa" } ] },
 ];
 const SEMUA_KHUSUS = ATUR_KHUSUS.flatMap((g) => g.f);
 const nilaiAturTeks = (x, v) => x.t === "ya" ? (v ? x.on : x.off) : x.t === "pilih" ? ((x.opsi.find((o) => o[0] === (v || "ulang")) || [])[1] || v) : x.t === "kode" ? (v ? v : "tanpa kode")
@@ -3331,6 +3332,7 @@ const SEKSI = [
     { k: "toleransi_keluar", jenis: "angka", satuan: "detik", maks: 120, l: "Abaikan keluar yang lebih singkat dari", s: "Mis. notifikasi diketuk atau telepon ditolak: hanya dicatat, tidak dihitung." },
     { k: "lama_keluar", jenis: "angka", satuan: "detik", maks: 600, l: "Keluar lebih lama dari ini langsung dikunci", s: "Walau batas keluar belum tercapai (mis. siswa keluar mencari jawaban). Bawaan 30 detik, 0 = mati. Setiap 3 kali keluar singkat juga dihitung 1 kali keluar." },
     { k: "kode_buka", jenis: "kode", l: "Kode buka kunci", s: "Diketik guru di perangkat siswa yang terkunci. Kosong = PIN guru atau PIN admin." },
+    { k: "wajib_apk", jenis: "ya", l: "Wajib Aplikasi Siswa saat sesi kelompok", s: "Bila wajib, siswa hanya bisa masuk sesi kelompok dari Aplikasi Siswa (HP Android, versi 0.7 ke atas): layar disematkan dan tangkapan layar diblokir. Dari Chrome/peramban biasa ditolak dengan tautan unduh. Latihan mandiri tetap bebas. Nyalakan setelah sebagian besar siswa memasang aplikasinya; bisa juga khusus per kelompok lewat aturan khusus.", on: "Wajib", off: "Boleh peramban biasa" },
   ], catatan: "Kunci tetap berlaku walau siswa keluar lalu masuk lagi, sampai dibuka atau waktu sesinya habis. Guru juga bisa membuka kunci dari <b>Sesi Kegiatan</b>, yang juga menampilkan jumlah keluar halaman tiap siswa." },
   { ikon: "tangga", judul: "Aturan naik level", ket: "Kapan siswa tuntas satu level dan kapan level diulang.", baris: [
     { k: "n_benar", jenis: "angka", satuan: "soal", min: 1, maks: 50, l: "Jumlah soal per level", s: "Bawaan 10. Banyaknya nomor di satu level; cara menjawab nomor yang salah diatur di \"Bila jawaban salah\"." },

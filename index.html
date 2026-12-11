@@ -1218,17 +1218,43 @@ $("btn-keluar").onclick = async () => {
 
 $("btn-lagi").onclick = () => { tampil("v-masuk"); $("nisn").focus(); };
 
+/* WAJIB APLIKASI SISWA (11 Des 2026, keputusan user). Di dalam Aplikasi Siswa (APK >= 0.7) halaman meminta waktu server lalu
+   tanda tangan APK atas "NISN|waktu"; server (mtd_masuk) memeriksanya bila sesi kelompok diatur "Wajib Aplikasi Siswa".
+   Di peramban biasa / APK lama: null (sesi yang tidak wajib tetap bisa dimasuki seperti dulu). */
+async function tandaAPK(nisn) {
+  const A = window.MerdekaApp;
+  if (!A || typeof A.tandaTangan !== "function") return null;
+  try { const t = await rpc("apk_waktu", {}); return A.tandaTangan(nisn, String(t)) || null; } catch (e) { return null; }
+}
+// Ditolak karena wajib aplikasi: beri jalan keluar — perbarui APK lama, atau unduh APK bila dibuka dari peramban biasa.
+async function wajibAPK(m) {
+  const A = window.MerdekaApp, lama = !!A && typeof A.tandaTangan !== "function";
+  m.textContent = lama ? "Sesi ini wajib memakai Aplikasi Siswa versi terbaru. Aplikasi di HP-mu masih versi lama: perbarui dulu, lalu masuk lagi."
+    : A ? "Sesi ini wajib memakai Aplikasi Siswa, tetapi pemeriksaan aplikasi gagal. Periksa jam & internet HP, lalu coba lagi."
+    : "Sesi ini wajib memakai Aplikasi Siswa. Buka aplikasi Merdeka Siswa di HP-mu, lalu masuk dari sana.";
+  let unduh = "";
+  try { unduh = (await (await fetch("/aplikasi-siswa/versi.json?t=" + Date.now(), { cache: "no-store" })).json()).unduh || ""; } catch (e) { /* tanpa tautan */ }
+  if (!unduh || (A && !lama)) return;
+  const b = document.createElement("a");
+  b.href = unduh; b.target = "_blank"; b.rel = "noopener"; b.style.cssText = "display:inline-block;margin-top:8px;font-weight:700;color:inherit;text-decoration:underline";
+  b.textContent = lama ? "Perbarui Aplikasi Siswa" : "Belum punya? Unduh Aplikasi Siswa";
+  if (lama && typeof A.bukaUnduhan === "function") b.onclick = (ev) => { ev.preventDefault(); A.bukaUnduhan(unduh); };
+  m.append(document.createElement("br"), b);
+}
+
 $("btn-masuk").onclick = async () => {
   const nisn = $("nisn").value.trim(), m = $("masuk-pesan");
   m.classList.add("hidden");
   if (!nisn) { m.textContent = "Isi NISN dulu."; m.classList.remove("hidden"); $("nisn").focus(); return; }
   $("btn-masuk").disabled = true;
   try {
-    const r = await rpc("mtd_masuk", { p_nisn: nisn, p_kode_akses: $("akses").value.trim() || null, p_perangkat: PERANGKAT });
+    const apk = await tandaAPK(nisn);   // dikirim hanya bila ada (server lama tidak mengenal p_apk)
+    const r = await rpc("mtd_masuk", { p_nisn: nisn, p_kode_akses: $("akses").value.trim() || null, p_perangkat: PERANGKAT, ...(apk ? { p_apk: apk } : {}) });
     mulai(r);
   } catch (e) {
     // NISN ikut ditampilkan supaya salah ketik atau NISN yang tersambung langsung terlihat.
     m.textContent = /tidak terdaftar/i.test(e.message) ? `${e.message} NISN yang terbaca: ${nisn}.` : e.message; m.classList.remove("hidden");
+    if (/Aplikasi Siswa/.test(e.message)) wajibAPK(m);
     // Server meminta kode akses: munculkan kotaknya.
     if (/kode akses/i.test(e.message)) { $("akses-isian").classList.remove("hidden"); $("akses").focus(); }
   }
