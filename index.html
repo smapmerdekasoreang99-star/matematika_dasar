@@ -1221,9 +1221,21 @@ $("btn-lagi").onclick = () => { tampil("v-masuk"); $("nisn").focus(); };
 /* WAJIB APLIKASI SISWA (11 Des 2026, keputusan user). Di dalam Aplikasi Siswa (APK >= 0.7) halaman meminta waktu server lalu
    tanda tangan APK atas "NISN|waktu"; server (mtd_masuk) memeriksanya bila sesi kelompok diatur "Wajib Aplikasi Siswa".
    Di peramban biasa / APK lama: null (sesi yang tidak wajib tetap bisa dimasuki seperti dulu). */
+/* Safe Exam Browser (laptop/iPhone, 11 Des 2026): SEB memberi hash Config Key berkas .seb untuk alamat halaman ini.
+   Dikirim sebagai p_apk = 'seb.<hash>.<alamat saat dimuat>[ <alamat sekarang>]'; server (apk_sah) mencocokkan dengan seb_kunci. */
+async function tandaSEB() {
+  const S = window.SafeExamBrowser && window.SafeExamBrowser.security;
+  if (!S) return null;
+  const k = await new Promise((r) => { const t = setTimeout(() => r(S.configKey), 2000);
+    try { S.updateKeys(() => { clearTimeout(t); r(S.configKey); }); } catch (e) { clearTimeout(t); r(S.configKey); } });
+  if (!/^[0-9a-f]{64}$/i.test(k || "")) return null;
+  const nav = ((performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || {}).name || location.href;
+  const a = [nav, location.href].map((u) => String(u).split("#")[0]);
+  return "seb." + k.toLowerCase() + "." + (a[0] === a[1] ? a[0] : a.join(" "));
+}
 async function tandaAPK(nisn) {
   const A = window.MerdekaApp;
-  if (!A || typeof A.tandaTangan !== "function") return null;
+  if (!A || typeof A.tandaTangan !== "function") return await tandaSEB();
   try { const t = await rpc("apk_waktu", {}); return A.tandaTangan(nisn, String(t)) || null; } catch (e) { return null; }
 }
 // Ditolak karena wajib aplikasi: beri jalan keluar — perbarui APK lama, atau unduh APK bila dibuka dari peramban biasa.
@@ -1231,10 +1243,11 @@ async function wajibAPK(m) {
   const A = window.MerdekaApp, lama = !!A && typeof A.tandaTangan !== "function";
   m.textContent = lama ? "Sesi ini wajib memakai Aplikasi Siswa versi terbaru. Aplikasi di HP-mu masih versi lama: perbarui dulu, lalu masuk lagi."
     : A ? "Sesi ini wajib memakai Aplikasi Siswa, tetapi pemeriksaan aplikasi gagal. Periksa jam & internet HP, lalu coba lagi."
-    : "Sesi ini wajib memakai Aplikasi Siswa. Buka aplikasi Merdeka Siswa di HP-mu, lalu masuk dari sana.";
+    : window.SafeExamBrowser ? "Sesi ini wajib memakai Aplikasi Siswa, tetapi berkas Safe Exam Browser di perangkat ini tidak dikenali. Unduh lagi berkas .seb terbaru dari sekolah, lalu buka ulang."
+    : "Sesi ini wajib memakai Aplikasi Siswa. Buka aplikasi Merdeka Siswa di HP-mu (laptop/iPhone: buka berkas Safe Exam Browser dari sekolah), lalu masuk dari sana.";
   let unduh = "";
   try { unduh = (await (await fetch("/aplikasi-siswa/versi.json?t=" + Date.now(), { cache: "no-store" })).json()).unduh || ""; } catch (e) { /* tanpa tautan */ }
-  if (!unduh || (A && !lama)) return;
+  if (!unduh || (A && !lama) || window.SafeExamBrowser) return;
   const b = document.createElement("a");
   b.href = unduh; b.target = "_blank"; b.rel = "noopener"; b.style.cssText = "display:inline-block;margin-top:8px;font-weight:700;color:inherit;text-decoration:underline";
   b.textContent = lama ? "Perbarui Aplikasi Siswa" : "Belum punya? Unduh Aplikasi Siswa";
