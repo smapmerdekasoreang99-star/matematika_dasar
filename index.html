@@ -1406,6 +1406,22 @@ if (APK) {
   // APK 0.5 memberi tahu setiap kali menampilkan dialog sematan ("minta_sematan") → blur dari dialog itu tidak dihitung keluar
   window.addEventListener("merdeka-app", (e) => { const j = e.detail && e.detail.jenis; if (APK_AKTIF && (j === "sematan_lepas" || j === "minta_sematan")) APK_TENANG = Date.now() + 6000; });
 }
+/* Menutup Safe Exam Browser atas izin guru dan tombol "Tutup aplikasi" di layar masuk (14 Des 2026, permintaan user).
+   Rincian di beranda/aplikasi-siswa/seb/tutup.js; hanya dimuat di Safe Exam Browser. */
+if (diSEB()) {
+  const sk = document.createElement("script"); sk.src = "/aplikasi-siswa/seb/tutup.js?v=1";
+  sk.onload = () => SebTutup.pasang({
+    app: "mtd", rpc, token: () => (S && !S.uji && S.token) || "", kerja: latihanJalan, perluKumpul: latihanJalan,
+    masuk: () => ($("v-masuk").classList.contains("hidden") ? null : $("f-siswa")),
+    async kumpul() {
+      for (let i = 0; i < 60 && sibuk; i++) await new Promise((r) => setTimeout(r, 500));   // jawaban yang sedang dikirim ditunggu dulu
+      if (sibuk) throw new Error("Periksa internet laptop ini.");
+      await rpc("mtd_keluar", { p_token: S.token });
+      tutupSesi(); tampil("v-akhir"); $("a-ikon").textContent = "✓"; $("a-judul").textContent = "Latihan selesai"; $("a-isi").textContent = posisiTeks(S);
+    },
+  });
+  document.head.append(sk);
+}
 // Latihan mandiri (di luar sesi kelompok) tidak diawasi keluar halamannya, seperti English Reading.
 const latihanJalan = () => !!(S && !S.uji && S.mode !== "mandiri" && akhirSesi && !$("v-latih").classList.contains("hidden"));
 /* 10 Des 2026 (keputusan user, dibawa dari Asesmen Bersama): selama sesi kelompok yang diawasi teks soal tidak bisa dipilih,
