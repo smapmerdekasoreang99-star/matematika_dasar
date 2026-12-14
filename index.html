@@ -1291,7 +1291,7 @@ function petunjukAPK(m, apa) {
   const hp = /Android/i.test(navigator.userAgent), ios = /iPhone|iPad/i.test(navigator.userAgent);
   const tautan = (alamat, teks) => { const a = document.createElement("a"); a.href = alamat; a.target = "_blank"; a.rel = "noopener"; a.textContent = teks;
     a.style.cssText = "display:inline-block;padding:4px 0;font-weight:700;color:inherit;text-decoration:underline"; return a; };
-  if (ios) { baris("iPhone atau iPad?", "Belum bisa dipakai untuk sesi ini. Beri tahu guru atau pengawas."); return; }
+  if (ios) { baris("iPhone atau iPad?", "").append(tautan("/aplikasi-siswa/seb/", "Buka halaman Safe Exam Browser"), ", lalu pilih aplikasinya di sana."); return; }
   if (!hp) baris("Laptop Windows atau Mac?", "").append(tautan("/aplikasi-siswa/seb/", "Buka halaman Safe Exam Browser"), ", lalu pilih aplikasinya di sana.");
   if (!hp) baris("HP Android?", "Buka aplikasi Merdeka Siswa dari layar HP dan masuk dari sana.");
   else baris("Sudah punya?", "Tutup Chrome, lalu buka aplikasi Merdeka Siswa dari layar HP dan masuk dari sana.");
