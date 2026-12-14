@@ -1261,23 +1261,30 @@ async function tandaAPK(nisn, kabar) {
   const t = await waktuServer(kabar);
   try { return t && A.tandaTangan(nisn, t) || null; } catch (e) { return null; }
 }
+// Halaman dibuka di dalam Safe Exam Browser (laptop Windows/Mac). UA dipakai bila JavaScript API SEB tidak tersedia.
+const diSEB = () => !!window.SafeExamBrowser || /\bSEB\//.test(navigator.userAgent);
+// Untuk aturan keluar: hanya bila SEB memberi Config Key (nama browser saja mudah dipalsukan).
+const SEBterkunci = () => { try { return /^[0-9a-f]{64}$/i.test(window.SafeExamBrowser.security.configKey || ""); } catch (e) { return false; } };
 // Dibuka dari browser biasa: yang sudah punya aplikasi diarahkan membukanya, yang belum diberi tautan unduh (14 Des 2026)
 function petunjukAPK(m, apa) {
   m.textContent = apa + " ini wajib memakai Aplikasi Siswa, tidak bisa lewat Chrome atau browser lain.";
   const baris = (tebal, teks) => { const p = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span");
     p.style.marginTop = "8px"; b.textContent = tebal; s.textContent = teks; p.append(b, " ", s); m.append(p); return s; };
-  baris("Sudah punya?", "Tutup Chrome, lalu buka aplikasi Merdeka Siswa dari layar HP dan masuk dari sana.");
-  const s = baris("Belum punya?", "Minta tautan unduhnya kepada guru.");
-  if (!/Android/i.test(navigator.userAgent)) baris("Laptop atau iPhone?", "Buka berkas Safe Exam Browser dari sekolah.");
+  const hp = /Android/i.test(navigator.userAgent), ios = /iPhone|iPad/i.test(navigator.userAgent);
+  const tautan = (alamat, teks) => { const a = document.createElement("a"); a.href = alamat; a.target = "_blank"; a.rel = "noopener"; a.textContent = teks;
+    a.style.cssText = "display:inline-block;padding:4px 0;font-weight:700;color:inherit;text-decoration:underline"; return a; };
+  if (ios) { baris("iPhone atau iPad?", "Belum bisa dipakai untuk sesi ini. Beri tahu guru atau pengawas."); return; }
+  if (!hp) baris("Laptop Windows atau Mac?", "").append(tautan("/aplikasi-siswa/seb/", "Buka halaman Safe Exam Browser"), ", lalu pilih aplikasinya di sana.");
+  if (!hp) baris("HP Android?", "Buka aplikasi Merdeka Siswa dari layar HP dan masuk dari sana.");
+  else baris("Sudah punya?", "Tutup Chrome, lalu buka aplikasi Merdeka Siswa dari layar HP dan masuk dari sana.");
+  const s = baris(hp ? "Belum punya?" : "Belum punya aplikasinya?", "Minta tautan unduhnya kepada guru.");
   fetch("/aplikasi-siswa/versi.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((v) => { if (!v.unduh) return;
-    const a = document.createElement("a"); a.href = v.unduh; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Unduh di sini";
-    a.style.cssText = "display:inline-block;padding:4px 0;font-weight:700;color:inherit;text-decoration:underline";
-    s.replaceChildren(a, ", pasang, lalu masuk dari aplikasinya."); }).catch(() => { /* tetap "minta kepada guru" */ });
+    s.replaceChildren(tautan(v.unduh, "Unduh di sini"), ", pasang, lalu masuk dari aplikasinya."); }).catch(() => { /* tetap "minta kepada guru" */ });
 }
 // Ditolak karena wajib aplikasi: beri jalan keluar — perbarui APK lama, atau unduh APK bila dibuka dari peramban biasa.
 async function wajibAPK(m) {
   const A = window.MerdekaApp, lama = !!A && typeof A.tandaTangan !== "function";
-  if (!A && !window.SafeExamBrowser) return petunjukAPK(m, "Sesi");
+  if (!A && !diSEB()) return petunjukAPK(m, "Sesi");
   m.textContent = lama ? "Sesi ini wajib memakai Aplikasi Siswa versi terbaru. Aplikasi di HP-mu masih versi lama: perbarui dulu, lalu masuk lagi."
     : A ? "Sesi ini wajib memakai Aplikasi Siswa, tetapi aplikasi di HP ini tidak dikenali server. Tutup aplikasi, buka lagi, dan perbarui bila ada versi baru. Bila masih ditolak, beri tahu guru atau pengawas."
     : "Sesi ini wajib memakai Aplikasi Siswa, tetapi berkas Safe Exam Browser di perangkat ini tidak dikenali. Unduh lagi berkas .seb terbaru dari sekolah, lalu buka ulang.";
@@ -1393,7 +1400,7 @@ document.addEventListener("selectionchange", () => {
   if (!document.body.classList.contains("tanpa-pilih")) return;
   const sel = getSelection(); if (sel && sel.rangeCount && !sel.isCollapsed && !bolehPilih(sel.anchorNode)) sel.removeAllRanges();
 });
-function pergi() { if (diamPantau || pergiPada || !latihanJalan()) return; if (!document.hidden && Date.now() < APK_TENANG) return; pergiPada = Date.now(); bunyiAlarm(); }
+function pergi() { if (diamPantau || pergiPada || !latihanJalan()) return; if (!document.hidden && (Date.now() < APK_TENANG || SEBterkunci())) return;   /* 14 Des 2026: di SEB layar sudah terkunci; bilah tugas/kotak sandinya bukan keluar */ pergiPada = Date.now(); bunyiAlarm(); }
 async function kembali() {
   if (!pergiPada) return;
   const d = Math.round((Date.now() - pergiPada) / 1000);
