@@ -1261,20 +1261,34 @@ async function tandaAPK(nisn, kabar) {
   const t = await waktuServer(kabar);
   try { return t && A.tandaTangan(nisn, t) || null; } catch (e) { return null; }
 }
+// Dibuka dari browser biasa: yang sudah punya aplikasi diarahkan membukanya, yang belum diberi tautan unduh (14 Des 2026)
+function petunjukAPK(m, apa) {
+  m.textContent = apa + " ini wajib memakai Aplikasi Siswa, tidak bisa lewat Chrome atau browser lain.";
+  const baris = (tebal, teks) => { const p = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span");
+    p.style.marginTop = "8px"; b.textContent = tebal; s.textContent = teks; p.append(b, " ", s); m.append(p); return s; };
+  baris("Sudah punya?", "Tutup Chrome, lalu buka aplikasi Merdeka Siswa dari layar HP dan masuk dari sana.");
+  const s = baris("Belum punya?", "Minta tautan unduhnya kepada guru.");
+  if (!/Android/i.test(navigator.userAgent)) baris("Laptop atau iPhone?", "Buka berkas Safe Exam Browser dari sekolah.");
+  fetch("/aplikasi-siswa/versi.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((v) => { if (!v.unduh) return;
+    const a = document.createElement("a"); a.href = v.unduh; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Unduh di sini";
+    a.style.cssText = "display:inline-block;padding:4px 0;font-weight:700;color:inherit;text-decoration:underline";
+    s.replaceChildren(a, ", pasang, lalu masuk dari aplikasinya."); }).catch(() => { /* tetap "minta kepada guru" */ });
+}
 // Ditolak karena wajib aplikasi: beri jalan keluar — perbarui APK lama, atau unduh APK bila dibuka dari peramban biasa.
 async function wajibAPK(m) {
   const A = window.MerdekaApp, lama = !!A && typeof A.tandaTangan !== "function";
+  if (!A && !window.SafeExamBrowser) return petunjukAPK(m, "Sesi");
   m.textContent = lama ? "Sesi ini wajib memakai Aplikasi Siswa versi terbaru. Aplikasi di HP-mu masih versi lama: perbarui dulu, lalu masuk lagi."
     : A ? "Sesi ini wajib memakai Aplikasi Siswa, tetapi aplikasi di HP ini tidak dikenali server. Tutup aplikasi, buka lagi, dan perbarui bila ada versi baru. Bila masih ditolak, beri tahu guru atau pengawas."
-    : window.SafeExamBrowser ? "Sesi ini wajib memakai Aplikasi Siswa, tetapi berkas Safe Exam Browser di perangkat ini tidak dikenali. Unduh lagi berkas .seb terbaru dari sekolah, lalu buka ulang."
-    : "Sesi ini wajib memakai Aplikasi Siswa. Buka aplikasi Merdeka Siswa di HP-mu (laptop/iPhone: buka berkas Safe Exam Browser dari sekolah), lalu masuk dari sana.";
+    : "Sesi ini wajib memakai Aplikasi Siswa, tetapi berkas Safe Exam Browser di perangkat ini tidak dikenali. Unduh lagi berkas .seb terbaru dari sekolah, lalu buka ulang.";
+  if (!lama) return;
   let unduh = "";
   try { unduh = (await (await fetch("/aplikasi-siswa/versi.json?t=" + Date.now(), { cache: "no-store" })).json()).unduh || ""; } catch (e) { /* tanpa tautan */ }
-  if (!unduh || (A && !lama) || window.SafeExamBrowser) return;
+  if (!unduh) return;
   const b = document.createElement("a");
   b.href = unduh; b.target = "_blank"; b.rel = "noopener"; b.style.cssText = "display:inline-block;margin-top:8px;font-weight:700;color:inherit;text-decoration:underline";
-  b.textContent = lama ? "Perbarui Aplikasi Siswa" : "Belum punya? Unduh Aplikasi Siswa";
-  if (lama && typeof A.bukaUnduhan === "function") b.onclick = (ev) => { ev.preventDefault(); A.bukaUnduhan(unduh); };
+  b.textContent = "Perbarui Aplikasi Siswa";
+  if (typeof A.bukaUnduhan === "function") b.onclick = (ev) => { ev.preventDefault(); A.bukaUnduhan(unduh); };
   m.append(document.createElement("br"), b);
 }
 
