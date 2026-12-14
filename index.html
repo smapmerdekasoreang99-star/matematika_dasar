@@ -1226,23 +1226,46 @@ $("btn-lagi").onclick = () => { tampil("v-masuk"); $("nisn").focus(); };
 async function tandaSEB() {
   const S = window.SafeExamBrowser && window.SafeExamBrowser.security;
   if (!S) return null;
-  const k = await new Promise((r) => { const t = setTimeout(() => r(S.configKey), 2000);
-    try { S.updateKeys(() => { clearTimeout(t); r(S.configKey); }); } catch (e) { clearTimeout(t); r(S.configKey); } });
+  let k = "";
+  for (let i = 0; i < 3 && !/^[0-9a-f]{64}$/i.test(k || ""); i++) {   // SEB kadang belum siap pada permintaan pertama
+    if (i) await new Promise((r) => setTimeout(r, 500));
+    k = await new Promise((r) => { const t = setTimeout(() => r(S.configKey), 2000);
+      try { S.updateKeys(() => { clearTimeout(t); r(S.configKey); }); } catch (e) { clearTimeout(t); r(S.configKey); } });
+  }
   if (!/^[0-9a-f]{64}$/i.test(k || "")) return null;
   const nav = ((performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || {}).name || location.href;
   const a = [nav, location.href].map((u) => String(u).split("#")[0]);
   return "seb." + k.toLowerCase() + "." + (a[0] === a[1] ? a[0] : a.join(" "));
 }
-async function tandaAPK(nisn) {
+/* Coba ulang (14 Des 2026, permintaan user): waktu server untuk tanda APK diminta sampai 3 kali (tiap kali paling lama 8 detik).
+   Internet tersendat dulu membuat tanda kosong lalu siswa ditolak "wajib Aplikasi Siswa" padahal aplikasinya benar; kini
+   galatnya jelas soal internet. Server yang menolak (4xx) = null: masuk tetap dicoba tanpa tanda, seperti dulu. */
+async function waktuServer(kabar) {
+  for (let i = 1; i <= 3; i++) {
+    if (i > 1) { if (kabar) kabar(`Internet tersendat, mencoba lagi (${i}/3)…`); await new Promise((r) => setTimeout(r, i === 2 ? 800 : 2000)); }
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 8000);
+    try {
+      const r = await fetch(`${SB.url}/rest/v1/rpc/apk_waktu`, { method: "POST", cache: "no-store", signal: ac.signal, body: "{}",
+        headers: { "Content-Type": "application/json", apikey: SB.key, ...(/^eyJ[\w-]*\.[\w-]+\.[\w-]*$/.test(SB.key) ? { Authorization: "Bearer " + SB.key } : {}) } });
+      if (r.ok) { const t = String(await r.json()); if (/^[0-9]{9,12}$/.test(t)) return t; }
+      else if (r.status < 500 && r.status !== 408 && r.status !== 429) return null;
+    } catch (e) { /* putus, terlalu lama, atau jawaban bukan dari server → coba lagi */ }
+    finally { clearTimeout(tm); }
+  }
+  const g = new Error("Tidak tersambung ke server. Periksa internet (data seluler atau Wi-Fi), lalu coba masuk lagi.");
+  g.jaringan = true; throw g;
+}
+async function tandaAPK(nisn, kabar) {
   const A = window.MerdekaApp;
   if (!A || typeof A.tandaTangan !== "function") return await tandaSEB();
-  try { const t = await rpc("apk_waktu", {}); return A.tandaTangan(nisn, String(t)) || null; } catch (e) { return null; }
+  const t = await waktuServer(kabar);
+  try { return t && A.tandaTangan(nisn, t) || null; } catch (e) { return null; }
 }
 // Ditolak karena wajib aplikasi: beri jalan keluar — perbarui APK lama, atau unduh APK bila dibuka dari peramban biasa.
 async function wajibAPK(m) {
   const A = window.MerdekaApp, lama = !!A && typeof A.tandaTangan !== "function";
   m.textContent = lama ? "Sesi ini wajib memakai Aplikasi Siswa versi terbaru. Aplikasi di HP-mu masih versi lama: perbarui dulu, lalu masuk lagi."
-    : A ? "Sesi ini wajib memakai Aplikasi Siswa, tetapi pemeriksaan aplikasi gagal. Periksa jam & internet HP, lalu coba lagi."
+    : A ? "Sesi ini wajib memakai Aplikasi Siswa, tetapi aplikasi di HP ini tidak dikenali server. Tutup aplikasi, buka lagi, dan perbarui bila ada versi baru. Bila masih ditolak, beri tahu guru atau pengawas."
     : window.SafeExamBrowser ? "Sesi ini wajib memakai Aplikasi Siswa, tetapi berkas Safe Exam Browser di perangkat ini tidak dikenali. Unduh lagi berkas .seb terbaru dari sekolah, lalu buka ulang."
     : "Sesi ini wajib memakai Aplikasi Siswa. Buka aplikasi Merdeka Siswa di HP-mu (laptop/iPhone: buka berkas Safe Exam Browser dari sekolah), lalu masuk dari sana.";
   let unduh = "";
@@ -1261,8 +1284,9 @@ $("btn-masuk").onclick = async () => {
   if (!nisn) { m.textContent = "Isi NISN dulu."; m.classList.remove("hidden"); $("nisn").focus(); return; }
   $("btn-masuk").disabled = true;
   try {
-    const apk = await tandaAPK(nisn);   // dikirim hanya bila ada (server lama tidak mengenal p_apk)
+    const apk = await tandaAPK(nisn, (t) => { m.textContent = t; m.classList.remove("hidden"); });   // dikirim hanya bila ada (server lama tidak mengenal p_apk)
     const r = await rpc("mtd_masuk", { p_nisn: nisn, p_kode_akses: $("akses").value.trim() || null, p_perangkat: PERANGKAT, ...(apk ? { p_apk: apk } : {}) });
+    m.classList.add("hidden");
     mulai(r);
   } catch (e) {
     // NISN ikut ditampilkan supaya salah ketik atau NISN yang tersambung langsung terlihat.
