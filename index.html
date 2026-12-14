@@ -1174,9 +1174,10 @@ function habis(sebab) {
   $("a-ikon").textContent = "⏰";
   $("a-judul").textContent = sebab === "ditutup" ? "Sesi ditutup oleh guru" : "Waktu latihan habis";
   $("a-isi").textContent = isi;
-  tampil("v-akhir");
+  tampil("v-akhir"); tombolTutupSEB($("a-isi").parentNode);
 }
 function tergeser(alasan) {
+  const tt = document.querySelector(".tutup-seb"); if (tt) tt.remove();   // pengerjaan pindah ke perangkat lain: bukan selesai
   const isi = posisiTeks(S);
   tutupSesi();
   $("a-ikon").textContent = "📱";
@@ -1201,7 +1202,7 @@ function selesai() {
     : `Selamat, ${S.nama}! Tingkat berikutnya akan dibuka guru. ${mandiri ? "Sementara itu kamu boleh berlatih materi lain di bawah ini." : "Tunggu kabar dari gurumu, ya."}`;
   // Latihan mandiri yang selesai tidak buntu: pilihan materi ditampilkan di halaman akhir.
   if (mandiri) { gambarMandiri(); $("v-akhir").appendChild($("mandiri-kartu")); $("mandiri-kartu").open = true; }
-  tampil("v-akhir");
+  tampil("v-akhir"); tombolTutupSEB($("a-isi").parentNode);
 }
 
 $("btn-keluar").onclick = async () => {
@@ -1265,6 +1266,23 @@ async function tandaAPK(nisn, kabar) {
 const diSEB = () => !!window.SafeExamBrowser || /\bSEB\//.test(navigator.userAgent);
 // Untuk aturan keluar: hanya bila SEB memberi Config Key (nama browser saja mudah dipalsukan).
 const SEBterkunci = () => { try { return /^[0-9a-f]{64}$/i.test(window.SafeExamBrowser.security.configKey || ""); } catch (e) { return false; } };
+/* Tombol "Selesai, tutup aplikasi" di Safe Exam Browser (14 Des 2026, permintaan user): hanya dipasang di layar selesai
+   (jawaban tersimpan di server / sesi kelas berakhir). Membuka quitURL berkas .seb → SEB menutup tanpa sandi pengawas.
+   Keluar di tengah ujian tetap perlu sandi. Dua ketukan; di peramban biasa & APK tidak tampil. */
+function tombolTutupSEB(wadah) {
+  if (!wadah || !diSEB() || wadah.querySelector(".tutup-seb")) return;
+  const w = document.createElement("div"), b = document.createElement("button"), k = document.createElement("div");
+  w.className = "tutup-seb"; w.style.cssText = "margin-top:14px;width:100%;text-align:center"; k.style.cssText = "font-size:13px;margin-top:6px;opacity:.8";
+  b.type = "button"; b.textContent = "Selesai, tutup aplikasi"; k.textContent = "Menutup Safe Exam Browser. Tidak perlu sandi pengawas.";
+  let yakin = 0;
+  b.onclick = () => {
+    if (Date.now() - yakin > 5000) { yakin = Date.now(); b.textContent = "Yakin? Tekan sekali lagi untuk menutup"; setTimeout(() => { if (Date.now() - yakin >= 5000) b.textContent = "Selesai, tutup aplikasi"; }, 5050); return; }
+    b.disabled = true; b.textContent = "Menutup…";
+    setTimeout(() => { b.disabled = false; yakin = 0; b.textContent = "Selesai, tutup aplikasi"; k.textContent = "Belum tertutup? Panggil pengawas untuk mengetik sandi keluar."; }, 4000);
+    location.href = "/aplikasi-siswa/seb/selesai.html";
+  };
+  w.append(b, k); wadah.append(w);
+}
 // Dibuka dari browser biasa: yang sudah punya aplikasi diarahkan membukanya, yang belum diberi tautan unduh (14 Des 2026)
 function petunjukAPK(m, apa) {
   m.textContent = apa + " ini wajib memakai Aplikasi Siswa, tidak bisa lewat Chrome atau browser lain.";
