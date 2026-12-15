@@ -953,10 +953,11 @@ body.lihat .ubah { display: none !important; }
             <button class="garis" id="rp-tarik" disabled title="Siswa yang tampil tidak bisa melihat rapornya lagi sampai diterbitkan ulang">Batalkan terbit</button>
             <button class="utama" id="rp-terbit" disabled title="Simpan rapor semua siswa yang tampil supaya bisa dilihat siswa lewat link">Terbitkan untuk siswa</button>
           </div>
-          <!-- 15 Des 2026: kehadiran rapor seluruhnya dari absensi yang diunggah guru/operator (guru: kelompoknya sendiri) -->
-          <div id="rp-hadir" style="margin:var(--j3) 0;padding:var(--j3);border:1px solid var(--garis);border-radius:10px;background:var(--kertas-2)"></div>
           <div id="rp-isi"></div>
-          <details id="rp-atur" class="hidden" style="margin-top:var(--j3)"><summary class="kecil"><b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan</summary><div id="rp-atur-isi"></div></details>
+          <!-- 15 Des 2026: kehadiran rapor seluruhnya dari absensi yang diunggah guru/operator, di tempat lamanya (di bawah
+               Pengaturan rapor). Guru melihat bagian ini saja (judul diganti di rpGambarAtur), untuk kelompoknya sendiri. -->
+          <details id="rp-atur" class="hidden" style="margin-top:var(--j3)"><summary class="kecil" id="rp-atur-judul"><b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan</summary><div id="rp-atur-isi"></div>
+            <div id="rp-hadir" style="margin-top:var(--j3);padding-top:var(--j3);border-top:1px solid var(--garis)"></div></details>
         </div>
       </div>
       <!-- Peringkat: sekolah / angkatan / kelompok, menurut periode -->
@@ -3538,8 +3539,8 @@ function gambarRekom() {
     const opsi = [`<option value="tetap">Tetap: ${esc(rmPosisiTeks(r.posisi))}</option>`]
       .concat(tes.length ? [`<optgroup label="Dari hasil tes klaster">${(r.level || []).map((g) =>
         `<option value="${esc(rmLv(g.tingkat, g.dari))}">${esc(namaTingkat(g.tingkat))} · level ${g.dari}</option>`).join("")}</optgroup>`] : [])
-      .concat(lain ? [`<optgroup label="Pilihan guru"><option value="${esc(v)}">${esc(namaTingkat(v.split("|")[0]))} · level ${esc(v.split("|")[1])}</option></optgroup>`] : [])
-      .concat([`<option value="lain">Tingkat & level lain…</option>`]);
+      .concat(lain && !RM_LAIN[r.nisn] ? [`<optgroup label="Pilihan guru"><option value="${esc(v)}">${esc(namaTingkat(v.split("|")[0]))} · level ${esc(v.split("|")[1])}</option></optgroup>`] : [])
+      .concat([`<option value="lain">${RM_LAIN[r.nisn] ? "Pilihan guru (pilih di bawah) ▾" : "Pilihan guru: tingkat & level lain…"}</option>`]);
     const pilihLain = RM_LAIN[r.nisn] && !r.dikunci ? rmPilihLainHtml(r.nisn, v) : "";
     const lv = (r.level || []).map((g) => `<span class="lencana ${g.kuasai ? "baik" : "buruk"}" title="${esc(g.tingkat_nama)}: ${g.benar} dari ${g.n} benar">${esc(rmLevelTeks(g))}</span>`).join(" ");
     const um = r.umum ? `<b>${r.umum.nilai}</b>${(r.umum.materi || []).filter((m) => m.benar * 3 < m.n * 2).length ? `<br><span class="kecil redup">lemah: ${esc(r.umum.materi.filter((m) => m.benar * 3 < m.n * 2).map((m) => m.materi).join(", "))}</span>` : ""}` : '<span class="redup">–</span>';
@@ -3549,7 +3550,7 @@ function gambarRekom() {
       <td><b>${esc(rmSaranTeks[r.saran] || r.saran)}</b><br><span class="kecil redup">${esc(r.alasan)}</span>${r.luar_tahapan ? '<br><span class="lencana emas">di luar tahapan</span>' : ""}${r.dikunci ? '<br><span class="lencana buruk" title="Posisi siswa ini dikunci; tidak ikut dipindah">🔒 posisi dikunci</span>' : ""}</td>
       <td><select data-rmp="${esc(r.nisn)}" ${r.dikunci ? "disabled" : ""} aria-label="Posisi semester depan ${esc(r.nama)}">${opsi.join("")}</select>${pilihLain}</td><td>${um}</td></tr>`;
   }).join("")}</tbody>`;
-  $("t-rekom").querySelectorAll("[data-rmp]").forEach((s) => { s.value = RM_PILIH[s.dataset.rmp] || "tetap"; s.onchange = () => {
+  $("t-rekom").querySelectorAll("[data-rmp]").forEach((s) => { s.value = RM_LAIN[s.dataset.rmp] && !s.disabled ? "lain" : RM_PILIH[s.dataset.rmp] || "tetap"; s.onchange = () => {
     const n = s.dataset.rmp;
     if (s.value === "lain") {   // mulai dari posisi sekarang (atau pilihan sebelumnya), lalu guru memilih di bawahnya
       const r = RM.find((x) => x.nisn === n), lama = RM_PILIH[n];
@@ -4267,7 +4268,7 @@ window.addEventListener("resize", () => { clearTimeout(ukurT); ukurT = setTimeou
 /* ----------------------------------------------------------- mulai */
 (() => { const p = ssGet(KUNCI_PIN, null); if (p) masuk(p, true); })();
 </script>
-<script src="assets/rapor.js?v=8"></script>
+<script src="assets/rapor.js?v=9"></script>
 <script>
 /* Tombol mata di kotak PIN (13 Okt 2026): ketuk untuk melihat PIN yang diketik, ketuk lagi untuk menyembunyikan.
    Berdiri sendiri (gaya disisipkan di sini) supaya sama di semua aplikasi. Kotak PIN ditandai data-lihat. */

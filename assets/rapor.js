@@ -292,8 +292,15 @@ function rpGambar() {
 /* ---------- pengaturan rapor (admin): target kelas + batas pemilih catatan ---------- */
 function rpGambarAtur() {
   const box = $("rp-atur"); if (!box) return;
-  box.classList.toggle("hidden", PERAN !== "admin");
-  if (PERAN !== "admin") return;
+  // Guru: hanya bagian kehadiran (rp-hadir) di dalam lipatan ini; admin: pengaturan + kehadiran seperti semula.
+  box.classList.remove("hidden");
+  const admin = PERAN === "admin";
+  $("rp-atur-judul").innerHTML = admin ? "<b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan, kehadiran siswa"
+    : "<b>Kehadiran siswa</b>: unduh templat, isi dari absensi, lalu unggah";
+  $("rp-atur-isi").classList.toggle("hidden", !admin);
+  $("rp-hadir").style.borderTop = admin ? "1px solid var(--garis)" : "0";
+  $("rp-hadir").style.paddingTop = admin ? "var(--j3)" : "0";
+  if (!admin) return;
   // Pengaturan tersimpan ikut data rapor; sebelum dimuat jangan ditampilkan (Simpan bisa menimpa target dengan kosong).
   if (!RP.data) { $("rp-atur-isi").innerHTML = '<p class="kecil redup">Pilih kelompok atau kelas dulu untuk memuat pengaturan yang tersimpan.</p>'; return; }
   const a = RP.data.atur || {}, t = a.target || {}, b = { ...RAPOR_BATAS, ...(a.batas || {}) };
@@ -326,7 +333,7 @@ function rpGambarAtur() {
 const RP_HA_KOLOM = ["No", "NISN", "Nama", "Kelas", "Kelompok Matdas", "Jumlah pertemuan", "Hadir", "Sakit", "Izin", "Alpa"];
 function rpGambarHadir() {
   const box = $("rp-hadir"); if (!box) return;
-  box.innerHTML = `<b class="kecil">Kehadiran semester (dari absensi)</b>
+  box.innerHTML = `<b class="kecil">Kehadiran siswa (dari absensi)</b>
     <p class="kecil redup" style="margin:4px 0 var(--j2)">Kehadiran di rapor dihitung <b>seluruhnya</b> dari isian ini. Unduh templat (${PERAN === "admin" ? "semua siswa Matdas aktif" : "siswa kelompok Anda"}; isian yang sudah tersimpan ikut tampil), isi <b>Jumlah pertemuan</b>, <b>Hadir</b>, <b>Sakit</b>, <b>Izin</b>, <b>Alpa</b> untuk semester ini, lalu unggah. Hadir + Sakit + Izin + Alpa tidak boleh lebih dari jumlah pertemuan; Sakit/Izin/Alpa yang kosong dianggap 0. Kosongkan Jumlah pertemuan dan Hadir untuk menghapus isian siswa itu. Siswa yang belum diisi tertulis "kehadiran belum diisi" di rapor. Rapor yang sudah diterbitkan perlu <b>diterbitkan lagi</b> agar angka baru tampil.</p>
     <div class="baris" style="flex-wrap:wrap;gap:var(--j2);align-items:center">
       <button class="kecil garis btn-unduh" data-fmt="xlsx" id="rp-ha-unduh" type="button">Unduh templat (.xlsx)</button>
