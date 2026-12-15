@@ -920,11 +920,50 @@ body.lihat .ubah { display: none !important; }
         </div>
         <div class="ubin" id="rm-ubin"></div>
         <div class="kartu"><h2>Rekomendasi posisi semester depan</h2>
-          <p class="redup kecil" style="margin-top:0">Dari tes klaster Matdas: tiap level dianggap <b>dikuasai</b> bila benar paling sedikit 2/3 soalnya (level yang soalnya kurang dari 3 dinilai bergabung). Siswa disarankan <b>kembali</b> ke level pertama yang belum dikuasai bila posisinya sudah melewati level itu. Bila semua dikuasai, siswa <b>tetap</b> di posisi terakhirnya. Tes Umum hanya catatan. Periksa dan ubah pilihan bila perlu, lalu centang siswa dan tekan Terapkan.</p>
+          <style>
+            /* 15 Des 2026: Rekomendasi & Kehadiran dirapikan — langkah bernomor, keterangan centang, bilah aksi */
+            .lk-langkah{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--j2);margin:var(--j3) 0;padding:0;counter-reset:lk}
+            @media (max-width:860px){.lk-langkah{grid-template-columns:repeat(2,minmax(0,1fr))}}
+            .lk-langkah.lk-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+            @media (max-width:760px){.lk-langkah,.lk-langkah.lk-3{grid-template-columns:1fr}}
+            .lk-langkah li{counter-increment:lk;display:flex;gap:var(--j2);align-items:flex-start;padding:10px 12px;background:var(--kertas-3);border:1px solid var(--garis);border-radius:var(--r2);font-size:var(--h-s);color:var(--tinta-2);line-height:1.4}
+            .lk-langkah li::before{content:counter(lk);flex:none;width:22px;height:22px;border-radius:50%;background:var(--gelap);color:var(--tinta-terang);font-weight:700;font-size:12px;display:grid;place-items:center}
+            .lk-langkah li b{display:block;color:var(--tinta);font-size:var(--h-m)}
+            .rm-aksi{display:flex;flex-wrap:wrap;align-items:center;gap:var(--j3);margin-top:var(--j3);padding:var(--j3);background:var(--emas-kabut);border:1px solid var(--garis);border-radius:var(--r2)}
+            .rm-aksi label{display:flex;align-items:center;gap:var(--j2);margin:0;font-size:var(--h-m);font-weight:600;color:var(--tinta)}
+            .rm-aksi input{width:18px;height:18px;margin:0}
+            .rm-aksi .tumbuh{flex:1 1 auto}
+            .lk-catat{display:flex;gap:var(--j2);margin:var(--j3) 0 0;padding:10px 12px;border-left:3px solid var(--garis-2);background:var(--kertas-3);border-radius:0 var(--r1) var(--r1) 0;font-size:var(--h-s);color:var(--tinta-2);line-height:1.5}
+            #t-rekom th.rm-pindah{white-space:nowrap;text-align:center}
+            #t-rekom td:first-child{text-align:center}
+            #t-rekom td:first-child input{width:18px;height:18px}
+            #rp-atur{border:1px solid var(--garis);border-radius:var(--r2);background:var(--kertas-2)}
+            #rp-atur>summary{padding:12px var(--j3);cursor:pointer;font-size:var(--h-m)}
+            #rp-atur[open]>summary{border-bottom:1px solid var(--garis)}
+            #rp-atur-isi,#rp-hadir{padding:var(--j3) var(--j4)}
+            .rp-sub{margin:0 0 4px;font-size:var(--h-m);color:var(--tinta)}
+            .rp-sub+p{margin:0 0 var(--j3);font-size:var(--h-s);color:var(--tinta-2);line-height:1.5}
+            .rp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--j3)}
+            @media (max-width:760px){.rp-grid{grid-template-columns:1fr}}
+            .rp-grid label{display:flex;flex-direction:column;gap:6px;margin:0;font-size:var(--h-s);font-weight:700;color:var(--tinta-2)}
+            .rp-grid select,.rp-grid input{width:100%;max-width:none;height:44px;box-sizing:border-box;margin:0}
+            .rp-grid small{font-weight:400;color:var(--tinta-3)}
+            .rp-bagian+.rp-bagian{margin-top:var(--j4);padding-top:var(--j4);border-top:1px solid var(--garis)}
+            #rp-hadir.rp-bagian{margin-top:0;border-top:1px solid var(--garis)}
+            .rp-simpan{display:flex;justify-content:flex-end;margin-top:var(--j3)}
+            .rp-aturan{margin:var(--j3) 0 0;padding:10px 12px 10px 30px;background:var(--kertas-3);border-radius:var(--r1);font-size:var(--h-s);color:var(--tinta-2);line-height:1.6}
+          </style>
+          <p class="redup kecil" style="margin-top:0">Saran dihitung dari tes klaster: sebuah level <b>dikuasai</b> bila benar minimal 2/3 soalnya. Siswa disarankan <b>kembali</b> ke level pertama yang belum dikuasai; bila semua dikuasai, siswa <b>tetap</b> di posisinya. Tes Umum hanya sebagai catatan.</p>
+          <ol class="lk-langkah">
+            <li><span><b>Periksa saran</b>Lihat hasil tes per level dan saran tiap siswa.</span></li>
+            <li><span><b>Ubah bila perlu</b>Pilih posisi lain di kolom "Posisi semester depan".</span></li>
+            <li><span><b>Centang siswa</b>Hanya siswa yang dicentang yang akan dipindah.</span></li>
+            <li><span><b>Terapkan</b>Tekan "Terapkan posisi terpilih" di bawah tabel.</span></li>
+          </ol>
           <div class="gulir"><table class="tabel" id="t-rekom" data-beku="2"></table></div>
-          <div class="baris" style="margin-top:var(--j3)"><label class="kecil"><input type="checkbox" id="rm-semua"> pilih semua yang tampil</label><span class="kecil redup" id="rm-n"></span><span class="tumbuh"></span>
-            <button id="rm-terapkan">Terapkan posisi terpilih</button></div>
-          <p class="redup kecil">Terapkan memindahkan posisi resmi siswa (sesi kelompok). Tahapan siswa tidak berubah. Bila level saran tidak ada di tahapan siswa, siswa berlatih menurut urutan umum sampai masuk lagi ke tahapannya. Sesi Matdas siswa yang sedang berjalan ditutup.</p>
+          <div class="rm-aksi"><label><input type="checkbox" id="rm-semua"> Centang semua siswa yang tampil</label><span class="lencana emas hidden" id="rm-n"></span><span class="tumbuh"></span>
+            <button class="utama" id="rm-terapkan">Terapkan posisi terpilih</button></div>
+          <p class="lk-catat"><span>ℹ️</span><span>Siswa yang tidak dicentang <b>tidak berubah</b>. Saat posisi seorang siswa diganti, centangnya terpasang sendiri; siswa berposisi 🔒 dikunci tidak bisa dicentang. Terapkan memindahkan posisi resmi siswa (sesi kelompok) tanpa mengubah tahapannya, dan menutup sesi Matdas siswa yang sedang berjalan.</span></p>
         </div>
         <!-- Rapor per siswa untuk siswa & orang tua (1 Des 2026), logika di assets/rapor.js -->
         <div class="kartu" id="rp-kartu"><h2>Rapor per siswa</h2>
@@ -956,8 +995,8 @@ body.lihat .ubah { display: none !important; }
           <div id="rp-isi"></div>
           <!-- 15 Des 2026: kehadiran rapor seluruhnya dari absensi yang diunggah guru/operator, di tempat lamanya (di bawah
                Pengaturan rapor). Guru melihat bagian ini saja (judul diganti di rpGambarAtur), untuk kelompoknya sendiri. -->
-          <details id="rp-atur" class="hidden" style="margin-top:var(--j3)"><summary class="kecil" id="rp-atur-judul"><b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan</summary><div id="rp-atur-isi"></div>
-            <div id="rp-hadir" style="margin-top:var(--j3);padding-top:var(--j3);border-top:1px solid var(--garis)"></div></details>
+          <details id="rp-atur" class="hidden" style="margin-top:var(--j4)"><summary class="kecil" id="rp-atur-judul"><b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan</summary><div id="rp-atur-isi"></div>
+            <div id="rp-hadir"></div></details>
         </div>
       </div>
       <!-- Peringkat: sekolah / angkatan / kelompok, menurut periode -->
@@ -3532,7 +3571,7 @@ function gambarRekom() {
     [L.filter((r) => ["kembali", "mulai"].includes(r.saran)).length, "disarankan kembali", "ulang", "emas"],
     [L.filter((r) => r.saran === "tetap").length, "tetap di posisi terakhir", "level"]]);
   if (!L.length) { $("t-rekom").innerHTML = `<tr><td class="redup">${RM && RM.length ? "Tidak ada siswa untuk saringan ini." : "Belum ada siswa peserta tes klaster."}</td></tr>`; rmHitung(); return; }
-  $("t-rekom").innerHTML = `<thead><tr><th></th><th>Nama</th><th>Kelompok</th><th>Posisi sekarang</th><th>Hasil tes per level</th><th>Saran</th><th>Posisi semester depan</th><th>Tes Umum</th></tr></thead><tbody>${L.map((r) => {
+  $("t-rekom").innerHTML = `<thead><tr><th class="rm-pindah" title="Centang siswa yang posisinya akan dipindah saat Terapkan">Pindah?</th><th>Nama</th><th>Kelompok</th><th>Posisi sekarang</th><th>Hasil tes per level</th><th>Saran</th><th>Posisi semester depan</th><th>Tes Umum</th></tr></thead><tbody>${L.map((r) => {
     // 15 Des 2026 (permintaan guru): selain level dari hasil tes, guru boleh memilih tingkat & level mana pun
     // lewat "Tingkat & level lain…" (dua pilihan di bawahnya). Siswa yang belum tes juga boleh diatur.
     const v = RM_PILIH[r.nisn] || "tetap", tes = (r.level || []).map((g) => rmLv(g.tingkat, g.dari)), lain = v !== "tetap" && !tes.includes(v);
@@ -3568,7 +3607,7 @@ function gambarRekom() {
 }
 function rmHitung() {
   const L = rmTampil().filter(rmBisa), n = L.filter((r) => RM_CENTANG[r.nisn]).length;
-  $("rm-n").textContent = n ? ` ${n} siswa dicentang` : "";
+  $("rm-n").textContent = n ? `${n} siswa akan dipindah` : ""; $("rm-n").classList.toggle("hidden", !n);
   $("rm-semua").checked = L.length > 0 && n === L.length;
 }
 $("rm-saring").onchange = () => gambarRekom();
@@ -4268,7 +4307,7 @@ window.addEventListener("resize", () => { clearTimeout(ukurT); ukurT = setTimeou
 /* ----------------------------------------------------------- mulai */
 (() => { const p = ssGet(KUNCI_PIN, null); if (p) masuk(p, true); })();
 </script>
-<script src="assets/rapor.js?v=9"></script>
+<script src="assets/rapor.js?v=10"></script>
 <script>
 /* Tombol mata di kotak PIN (13 Okt 2026): ketuk untuk melihat PIN yang diketik, ketuk lagi untuk menyembunyikan.
    Berdiri sendiri (gaya disisipkan di sini) supaya sama di semua aplikasi. Kotak PIN ditandai data-lihat. */

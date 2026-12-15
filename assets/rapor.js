@@ -298,24 +298,27 @@ function rpGambarAtur() {
   $("rp-atur-judul").innerHTML = admin ? "<b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan, kehadiran siswa"
     : "<b>Kehadiran siswa</b>: unduh templat, isi dari absensi, lalu unggah";
   $("rp-atur-isi").classList.toggle("hidden", !admin);
-  $("rp-hadir").style.borderTop = admin ? "1px solid var(--garis)" : "0";
-  $("rp-hadir").style.paddingTop = admin ? "var(--j3)" : "0";
+  $("rp-hadir").classList.toggle("rp-bagian", admin);
   if (!admin) return;
   // Pengaturan tersimpan ikut data rapor; sebelum dimuat jangan ditampilkan (Simpan bisa menimpa target dengan kosong).
   if (!RP.data) { $("rp-atur-isi").innerHTML = '<p class="kecil redup">Pilih kelompok atau kelas dulu untuk memuat pengaturan yang tersimpan.</p>'; return; }
   const a = RP.data.atur || {}, t = a.target || {}, b = { ...RAPOR_BATAS, ...(a.batas || {}) };
   const opsi = (k) => `<option value="">— tanpa target —</option>` + G.tingkat.map((x) => `<option value="${esc(x.kode)}" ${t[k] === x.kode ? "selected" : ""}>${esc(x.kode)} · ${esc(rpMateri(x.nama))}</option>`).join("");
-  $("rp-atur-isi").innerHTML = `<p class="kecil redup" style="margin-top:0">Target = materi yang diharapkan sudah tuntas di akhir semester. Dipakai untuk patokan "di atas / sesuai target / perlu dikejar" di rapor (siswa bertahapan khusus tidak diberi patokan). Batas di bawah hanya untuk memilih catatan guru otomatis dan tidak dicetak di rapor.</p>
-    <div class="baris" style="flex-wrap:wrap;gap:var(--j3)">
-      ${["10", "11", "12"].map((k) => `<label class="kecil">Target kelompok MD${k}<br><select data-rpt="${k}" style="max-width:260px">${opsi(k)}</select></label>`).join("")}
+  $("rp-atur-isi").innerHTML = `<div class="rp-bagian">
+      <h3 class="rp-sub">🎯 Target akhir semester</h3>
+      <p>Materi yang diharapkan sudah tuntas di akhir semester. Rapor memakainya untuk patokan "di atas / sesuai target / perlu dikejar" (siswa bertahapan khusus tidak diberi patokan).</p>
+      <div class="rp-grid">${["10", "11", "12"].map((k) => `<label>Kelompok MD${k}<select data-rpt="${k}">${opsi(k)}</select></label>`).join("")}</div>
     </div>
-    <div class="baris" style="flex-wrap:wrap;gap:var(--j3);margin-top:var(--j3)">
-      <label class="kecil">Kehadiran kurang bila di bawah (%)<br><input type="number" min="0" max="100" id="rp-b-hadir" value="${b.hadir}" style="width:90px"></label>
-      <label class="kecil">Ketelitian bila benar di bawah (%)<br><input type="number" min="0" max="100" id="rp-b-benar" value="${b.benar}" style="width:90px"></label>
-      <label class="kecil">Rajin mandiri bila paling sedikit (menit)<br><input type="number" min="0" max="10000" id="rp-b-mandiri" value="${b.mandiri}" style="width:90px"></label>
-      <button class="kecil" id="rp-atur-simpan">Simpan pengaturan rapor</button>
-    </div>
-`;
+    <div class="rp-bagian">
+      <h3 class="rp-sub">✍️ Batas pemilih catatan guru</h3>
+      <p>Hanya untuk memilih kalimat catatan guru otomatis; angka ini tidak dicetak di rapor.</p>
+      <div class="rp-grid">
+        <label>Kehadiran dianggap kurang bila di bawah<input type="number" min="0" max="100" id="rp-b-hadir" value="${b.hadir}"><small>dalam persen (%)</small></label>
+        <label>Ketelitian dianggap kurang bila benar di bawah<input type="number" min="0" max="100" id="rp-b-benar" value="${b.benar}"><small>dalam persen (%)</small></label>
+        <label>Rajin latihan mandiri bila paling sedikit<input type="number" min="0" max="10000" id="rp-b-mandiri" value="${b.mandiri}"><small>dalam menit per semester</small></label>
+      </div>
+      <div class="rp-simpan"><button class="utama" id="rp-atur-simpan">Simpan pengaturan rapor</button></div>
+    </div>`;
   $("rp-atur-simpan").onclick = async () => {
     const v = { target: {}, batas: { hadir: +$("rp-b-hadir").value, benar: +$("rp-b-benar").value, mandiri: +$("rp-b-mandiri").value } };
     document.querySelectorAll("[data-rpt]").forEach((s) => { v.target[s.dataset.rpt] = s.value || null; });
@@ -333,14 +336,21 @@ function rpGambarAtur() {
 const RP_HA_KOLOM = ["No", "NISN", "Nama", "Kelas", "Kelompok Matdas", "Jumlah pertemuan", "Hadir", "Sakit", "Izin", "Alpa"];
 function rpGambarHadir() {
   const box = $("rp-hadir"); if (!box) return;
-  box.innerHTML = `<b class="kecil">Kehadiran siswa (dari absensi)</b>
-    <p class="kecil redup" style="margin:4px 0 var(--j2)">Kehadiran di rapor dihitung <b>seluruhnya</b> dari isian ini. Unduh templat (${PERAN === "admin" ? "semua siswa Matdas aktif" : "siswa kelompok Anda"}; isian yang sudah tersimpan ikut tampil), isi <b>Jumlah pertemuan</b>, <b>Hadir</b>, <b>Sakit</b>, <b>Izin</b>, <b>Alpa</b> untuk semester ini, lalu unggah. Hadir + Sakit + Izin + Alpa tidak boleh lebih dari jumlah pertemuan; Sakit/Izin/Alpa yang kosong dianggap 0. Kosongkan Jumlah pertemuan dan Hadir untuk menghapus isian siswa itu. Siswa yang belum diisi tertulis "kehadiran belum diisi" di rapor. Rapor yang sudah diterbitkan perlu <b>diterbitkan lagi</b> agar angka baru tampil.</p>
-    <div class="baris" style="flex-wrap:wrap;gap:var(--j2);align-items:center">
-      <button class="kecil garis btn-unduh" data-fmt="xlsx" id="rp-ha-unduh" type="button">Unduh templat (.xlsx)</button>
-      <button class="kecil" id="rp-ha-pilih" type="button">Unggah isian (.xlsx)</button>
-      <input type="file" id="rp-ha-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-      <span class="kecil redup" id="rp-ha-info"></span>
-    </div>`;
+  box.innerHTML = `<h3 class="rp-sub">🗓️ Kehadiran siswa dari absensi</h3>
+    <p>Kehadiran di rapor dihitung <b>seluruhnya</b> dari isian ini, untuk ${PERAN === "admin" ? "semua siswa Matdas aktif" : "siswa kelompok Anda"}.</p>
+    <ol class="lk-langkah lk-3">
+      <li><span><b>Unduh templat</b>Isian yang sudah tersimpan ikut tampil.<br><button class="kecil garis btn-unduh" data-fmt="xlsx" id="rp-ha-unduh" type="button" style="margin-top:8px">Unduh templat (.xlsx)</button></span></li>
+      <li><span><b>Isi dari absensi</b>Kolom Jumlah pertemuan, Hadir, Sakit, Izin, dan Alpa semester ini.</span></li>
+      <li><span><b>Unggah isian</b>Angka langsung tersimpan untuk rapor.<br><button class="kecil utama" id="rp-ha-pilih" type="button" style="margin-top:8px">Unggah isian (.xlsx)</button></span></li>
+    </ol>
+    <input type="file" id="rp-ha-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+    <span class="kecil redup" id="rp-ha-info"></span>
+    <ul class="rp-aturan">
+      <li>Hadir + Sakit + Izin + Alpa tidak boleh lebih dari Jumlah pertemuan. Sakit/Izin/Alpa yang kosong dianggap 0.</li>
+      <li>Untuk menghapus isian seorang siswa, kosongkan Jumlah pertemuan dan Hadir.</li>
+      <li>Siswa yang belum diisi tertulis "Kehadiran belum diisi" di rapor.</li>
+      <li>Rapor yang sudah diterbitkan perlu <b>diterbitkan lagi</b> agar angka baru tampil.</li>
+    </ul>`;
   $("rp-ha-unduh").onclick = (ev) => rpHadirAwalTemplat(ev.currentTarget);
   $("rp-ha-pilih").onclick = () => $("rp-ha-file").click();
   $("rp-ha-file").onchange = (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) rpHadirAwalUnggah(f); };
