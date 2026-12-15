@@ -937,6 +937,9 @@ body.lihat .ubah { display: none !important; }
             #t-rekom th.rm-pindah{white-space:nowrap;text-align:center}
             #t-rekom td:first-child{text-align:center}
             #t-rekom td:first-child input{width:18px;height:18px}
+            /* 16 Des 2026 (permintaan user): pilihan posisi lebih kecil hurufnya dan lebih lebar */
+            #t-rekom select{font-size:var(--h-s);padding:6px 8px;min-width:340px}
+            #t-rekom select[data-rmt],#t-rekom select[data-rml]{min-width:0;width:100%}
             #rp-atur{border:1px solid var(--garis);border-radius:var(--r2);background:var(--kertas-2)}
             #rp-atur>summary{padding:12px var(--j3);cursor:pointer;font-size:var(--h-m)}
             #rp-atur[open]>summary{border-bottom:1px solid var(--garis)}
@@ -3542,10 +3545,11 @@ const rmBisa = (r) => !r.dikunci && (r.ikut || (!!RM_PILIH[r.nisn] && RM_PILIH[r
 function rmPilihLainHtml(nisn, v) {
   const [tk, lv] = v === "tetap" ? ["", ""] : v.split("|"), t = G.tingkat.find((x) => x.kode === tk);
   return `<div class="kecil" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">
-    <select data-rmt="${esc(nisn)}" aria-label="Tingkat">${G.tingkat.map((x) => `<option value="${esc(x.kode)}" ${x.kode === tk ? "selected" : ""}>${esc(x.nama)}${x.aktif ? "" : " (ditutup)"}</option>`).join("")}</select>
+    <select data-rmt="${esc(nisn)}" aria-label="Tingkat">${G.tingkat.map((x) => `<option value="${esc(x.kode)}" ${x.kode === tk ? "selected" : ""}>${esc(x.kode)} · ${esc(x.nama)}${x.aktif ? "" : " (ditutup)"}</option>`).join("")}</select>
     <select data-rml="${esc(nisn)}" aria-label="Level">${(t ? t.level : []).map((l) => `<option value="${l.level}" ${String(l.level) === lv ? "selected" : ""}>Level ${l.level}: ${esc(l.ket)}${l.aktif === false ? " (ditutup)" : ""}</option>`).join("")}</select></div>`;
 }
-const rmPosisiTeks = (p) => !p ? "belum mulai" : `${namaTingkat(p.tingkat)} · level ${p.level}${p.selesai ? " (tamat)" : ""}`;
+const rmTingkatTeks = (k) => `${k} · ${namaTingkat(k)}`;   // 16 Des 2026: kode tingkat agar cocok dengan kolom hasil tes
+const rmPosisiTeks = (p) => !p ? "belum mulai" : `${rmTingkatTeks(p.tingkat)} · level ${p.level}${p.selesai ? " (tamat)" : ""}`;
 const rmSaranTeks = { kembali: "Kembali", mulai: "Mulai dari", tetap: "Tetap", belum_tes: "Belum ikut tes" };
 const rmLevelTeks = (g) => `${g.tingkat} L${g.dari}${g.sampai !== g.dari ? "–" + g.sampai : ""} ${g.benar}/${g.n}`;
 function rmTampil() {
@@ -3577,8 +3581,8 @@ function gambarRekom() {
     const v = RM_PILIH[r.nisn] || "tetap", tes = (r.level || []).map((g) => rmLv(g.tingkat, g.dari)), lain = v !== "tetap" && !tes.includes(v);
     const opsi = [`<option value="tetap">Tetap: ${esc(rmPosisiTeks(r.posisi))}</option>`]
       .concat(tes.length ? [`<optgroup label="Dari hasil tes klaster">${(r.level || []).map((g) =>
-        `<option value="${esc(rmLv(g.tingkat, g.dari))}">${esc(namaTingkat(g.tingkat))} · level ${g.dari}</option>`).join("")}</optgroup>`] : [])
-      .concat(lain && !RM_LAIN[r.nisn] ? [`<optgroup label="Pilihan guru"><option value="${esc(v)}">${esc(namaTingkat(v.split("|")[0]))} · level ${esc(v.split("|")[1])}</option></optgroup>`] : [])
+        `<option value="${esc(rmLv(g.tingkat, g.dari))}">${esc(rmTingkatTeks(g.tingkat))} · level ${g.dari}</option>`).join("")}</optgroup>`] : [])
+      .concat(lain && !RM_LAIN[r.nisn] ? [`<optgroup label="Pilihan guru"><option value="${esc(v)}">${esc(rmTingkatTeks(v.split("|")[0]))} · level ${esc(v.split("|")[1])}</option></optgroup>`] : [])
       .concat([`<option value="lain">${RM_LAIN[r.nisn] ? "Pilihan guru (pilih di bawah) ▾" : "Pilihan guru: tingkat & level lain…"}</option>`]);
     const pilihLain = RM_LAIN[r.nisn] && !r.dikunci ? rmPilihLainHtml(r.nisn, v) : "";
     const lv = (r.level || []).map((g) => `<span class="lencana ${g.kuasai ? "baik" : "buruk"}" title="${esc(g.tingkat_nama)}: ${g.benar} dari ${g.n} benar">${esc(rmLevelTeks(g))}</span>`).join(" ");
