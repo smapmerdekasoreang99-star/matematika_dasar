@@ -292,7 +292,9 @@ function tampil(i) {
   const tot = (A.kelas || 0) + (A.mandiri || 0), jm = Math.floor(tot / 60), mn = Math.round(tot % 60);
   h.push(`<section class="ubin-baris">
     <div class="ubin"><span class="label">Level dituntaskan</span><span class="nilai">${esc(S.n_tuntas || 0)}</span><span class="ket">${A.lewat ? `+ ${esc(A.lewat)} level lolos tes awal` : "semester ini"}</span></div>
-    <div class="ubin"><span class="label">Pertemuan diikuti</span><span class="nilai">${esc(A.hadir || 0)}<small> / ${esc(A.nPert || 0)}</small></span><span class="ket">${A.pHadir == null ? "belum ada pertemuan" : `kehadiran ${esc(A.pHadir)}%`}</span></div>
+    ${(R.v || 1) >= 2   /* 15 Des 2026: kehadiran dari absensi, persentase sebagai angka utama + S/I/A */
+      ? `<div class="ubin"><span class="label">Kehadiran</span><span class="nilai">${A.pHadir == null ? "–" : `${esc(A.pHadir)}<small>%</small>`}</span><span class="ket">${esc(R.hadirKet || "")}</span></div>`
+      : `<div class="ubin"><span class="label">Pertemuan diikuti</span><span class="nilai">${esc(A.hadir || 0)}<small> / ${esc(A.nPert || 0)}</small></span><span class="ket">${A.pHadir == null ? "belum ada pertemuan" : `kehadiran ${esc(A.pHadir)}%`}</span></div>`}
     <div class="ubin"><span class="label">Waktu berlatih</span><span class="nilai">${jm ? `${jm}<small> jam </small>` : ""}${mn}<small> mnt</small></span><span class="ket">${A.mandiri ? `${esc(jamTeks(A.mandiri))} latihan mandiri` : "di kelas"}</span></div>
     <div class="ubin"><span class="label">Jawaban benar</span><span class="nilai">${A.pBenar == null ? "–" : `${esc(A.pBenar)}<small>%</small>`}</span><span class="ket">dari ${esc((A.n || 0).toLocaleString("id-ID"))} soal dikerjakan</span></div>
   </section>`);
@@ -316,7 +318,7 @@ function tampil(i) {
       <div class="batang" role="img" aria-label="Menit latihan tiap pertemuan">${P.map((p) =>
         `<div title="Kelas ${p.kelas} mnt, mandiri ${p.mandiri} mnt"><b style="height:${(p.kelas / maks * 140).toFixed(1)}px"></b><u style="height:${(p.mandiri / maks * 140).toFixed(1)}px"></u></div>`).join("")}</div></div>
       <div class="no">${P.map((_, k) => `<span>${k + 1}</span>`).join("")}</div>
-      <div><div class="label" style="margin-bottom:4px">Kehadiran</div><div class="hadir">${P.map((p, k) => `<i class="${p.hadir ? "" : "absen"}" title="Pertemuan ${k + 1}: ${p.hadir ? "hadir" : "tidak hadir" + ({ S: " (sakit)", I: " (izin)", A: " (tanpa keterangan)" }[p.alasan] || "")}">${p.hadir ? "" : esc(p.alasan || "×")}</i>`).join("")}</div></div>` : ""}
+      ${(R.v || 1) >= 2 ? "" : `<div><div class="label" style="margin-bottom:4px">Kehadiran</div><div class="hadir">${P.map((p, k) => `<i class="${p.hadir ? "" : "absen"}" title="Pertemuan ${k + 1}: ${p.hadir ? "hadir" : "tidak hadir" + ({ S: " (sakit)", I: " (izin)", A: " (tanpa keterangan)" }[p.alasan] || "")}">${p.hadir ? "" : esc(p.alasan || "×")}</i>`).join("")}</div></div>`}` : ""}
     <p class="kecil redup">${esc(R.hadirTeks)}</p></section>`);
 
   // Asesmen

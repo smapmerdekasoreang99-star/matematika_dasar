@@ -1370,8 +1370,13 @@ function siapAlarm() {
     if (ALARM_CTX.state === "suspended") ALARM_CTX.resume().catch(() => {});
   } catch (e) { /* tanpa suara */ }
 }
+// 15 Des 2026: di APK 0.11+ alarm dibunyikan APK lewat aliran ALARM bervolume maksimum (volume HP siswa yang kecil
+// tidak lagi membuat alarm pelan). APK lama / browser / SEB tetap memakai WebAudio di bawah.
+const alarmApk = () => { const A = window.MerdekaApp; return A && typeof A.alarm === "function" ? A : null; };
 function bunyiAlarm() {
-  if (ALARM_CTX) {
+  const A = alarmApk();
+  if (A) { try { A.alarm(ALARM_DETIK * 1000); } catch (e) { /* jembatan APK gagal: tanpa suara */ } }
+  else if (ALARM_CTX) {
     hentiAlarm();
     try {
       const c = ALARM_CTX, o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
@@ -1384,7 +1389,8 @@ function bunyiAlarm() {
   }
   try { if (navigator.vibrate) navigator.vibrate([500, 250, 500, 250, 500]); } catch (e) { /* tanpa getar */ }
 }
-function hentiAlarm() { if (ALARM_NODE) { try { ALARM_NODE.stop(); } catch (e) { /* sudah berhenti */ } ALARM_NODE = null; } }
+function hentiAlarm() { const A = alarmApk(); if (A) { try { A.hentiAlarm(); } catch (e) { /* abaikan */ } }
+  if (ALARM_NODE) { try { ALARM_NODE.stop(); } catch (e) { /* sudah berhenti */ } ALARM_NODE = null; } }
 
 let pergiPada = 0, diamPantau = false;
 /* APLIKASI SISWA (APK Android) — 10 Des 2026, permintaan user. Hanya bila halaman dibuka di APK (window.MerdekaApp);

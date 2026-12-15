@@ -953,6 +953,8 @@ body.lihat .ubah { display: none !important; }
             <button class="garis" id="rp-tarik" disabled title="Siswa yang tampil tidak bisa melihat rapornya lagi sampai diterbitkan ulang">Batalkan terbit</button>
             <button class="utama" id="rp-terbit" disabled title="Simpan rapor semua siswa yang tampil supaya bisa dilihat siswa lewat link">Terbitkan untuk siswa</button>
           </div>
+          <!-- 15 Des 2026: kehadiran rapor seluruhnya dari absensi yang diunggah guru/operator (guru: kelompoknya sendiri) -->
+          <div id="rp-hadir" style="margin:var(--j3) 0;padding:var(--j3);border:1px solid var(--garis);border-radius:10px;background:var(--kertas-2)"></div>
           <div id="rp-isi"></div>
           <details id="rp-atur" class="hidden" style="margin-top:var(--j3)"><summary class="kecil"><b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan</summary><div id="rp-atur-isi"></div></details>
         </div>
@@ -1043,7 +1045,8 @@ body.lihat .ubah { display: none !important; }
       <section class="kartu hidden" id="hd-kartu">
         <h2>Kehadiran sesi kelas</h2>
         <p class="redup kecil">Pertemuan = hari guru membuka sesi kelas kelompok. Pilih alasan untuk siswa yang tidak hadir —
-          <b>S</b> sakit, <b>I</b> izin, <b>A</b> tanpa keterangan. Alasan ikut tertulis di rapor.</p>
+          <b>S</b> sakit, <b>I</b> izin, <b>A</b> tanpa keterangan. Hanya untuk pantauan: sejak 15 Des 2026 kehadiran di rapor diambil dari
+          absensi yang diunggah (Perkembangan Siswa → Rekomendasi Semester → <b>Kehadiran semester</b>).</p>
         <div class="daftar-alat"><select id="hd-kel" aria-label="Kelompok"></select><select id="hd-tgl" aria-label="Pertemuan"></select>
           <button class="garis kecil" id="hd-muat">Muat ulang</button></div>
         <div id="hd-isi"></div>
@@ -3492,8 +3495,16 @@ function bukaSub(v) {
 // Server (mtd_klaster_rekomendasi) menilai tes klaster per level; di sini guru meninjau, boleh mengubah
 // pilihan per siswa, lalu menerapkan siswa yang dicentang (mtd_klaster_terapkan).
 let RM = null;
-const RM_PILIH = {}, RM_CENTANG = {};
+const RM_PILIH = {}, RM_CENTANG = {}, RM_LAIN = {};
 const rmLv = (t, l) => `${t}|${l}`;
+// Boleh dicentang/diterapkan: tidak dikunci, dan sudah ikut tes atau guru memilih posisi sendiri (15 Des 2026).
+const rmBisa = (r) => !r.dikunci && (r.ikut || (!!RM_PILIH[r.nisn] && RM_PILIH[r.nisn] !== "tetap"));
+function rmPilihLainHtml(nisn, v) {
+  const [tk, lv] = v === "tetap" ? ["", ""] : v.split("|"), t = G.tingkat.find((x) => x.kode === tk);
+  return `<div class="kecil" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">
+    <select data-rmt="${esc(nisn)}" aria-label="Tingkat">${G.tingkat.map((x) => `<option value="${esc(x.kode)}" ${x.kode === tk ? "selected" : ""}>${esc(x.nama)}${x.aktif ? "" : " (ditutup)"}</option>`).join("")}</select>
+    <select data-rml="${esc(nisn)}" aria-label="Level">${(t ? t.level : []).map((l) => `<option value="${l.level}" ${String(l.level) === lv ? "selected" : ""}>Level ${l.level}: ${esc(l.ket)}${l.aktif === false ? " (ditutup)" : ""}</option>`).join("")}</select></div>`;
+}
 const rmPosisiTeks = (p) => !p ? "belum mulai" : `${namaTingkat(p.tingkat)} · level ${p.level}${p.selesai ? " (tamat)" : ""}`;
 const rmSaranTeks = { kembali: "Kembali", mulai: "Mulai dari", tetap: "Tetap", belum_tes: "Belum ikut tes" };
 const rmLevelTeks = (g) => `${g.tingkat} L${g.dari}${g.sampai !== g.dari ? "–" + g.sampai : ""} ${g.benar}/${g.n}`;
@@ -3521,39 +3532,58 @@ function gambarRekom() {
     [L.filter((r) => r.saran === "tetap").length, "tetap di posisi terakhir", "level"]]);
   if (!L.length) { $("t-rekom").innerHTML = `<tr><td class="redup">${RM && RM.length ? "Tidak ada siswa untuk saringan ini." : "Belum ada siswa peserta tes klaster."}</td></tr>`; rmHitung(); return; }
   $("t-rekom").innerHTML = `<thead><tr><th></th><th>Nama</th><th>Kelompok</th><th>Posisi sekarang</th><th>Hasil tes per level</th><th>Saran</th><th>Posisi semester depan</th><th>Tes Umum</th></tr></thead><tbody>${L.map((r) => {
-    const opsi = [`<option value="tetap">Tetap: ${esc(rmPosisiTeks(r.posisi))}</option>`].concat((r.level || []).map((g) =>
-      `<option value="${esc(rmLv(g.tingkat, g.dari))}">${esc(namaTingkat(g.tingkat))} · level ${g.dari}</option>`));
+    // 15 Des 2026 (permintaan guru): selain level dari hasil tes, guru boleh memilih tingkat & level mana pun
+    // lewat "Tingkat & level lain…" (dua pilihan di bawahnya). Siswa yang belum tes juga boleh diatur.
+    const v = RM_PILIH[r.nisn] || "tetap", tes = (r.level || []).map((g) => rmLv(g.tingkat, g.dari)), lain = v !== "tetap" && !tes.includes(v);
+    const opsi = [`<option value="tetap">Tetap: ${esc(rmPosisiTeks(r.posisi))}</option>`]
+      .concat(tes.length ? [`<optgroup label="Dari hasil tes klaster">${(r.level || []).map((g) =>
+        `<option value="${esc(rmLv(g.tingkat, g.dari))}">${esc(namaTingkat(g.tingkat))} · level ${g.dari}</option>`).join("")}</optgroup>`] : [])
+      .concat(lain ? [`<optgroup label="Pilihan guru"><option value="${esc(v)}">${esc(namaTingkat(v.split("|")[0]))} · level ${esc(v.split("|")[1])}</option></optgroup>`] : [])
+      .concat([`<option value="lain">Tingkat & level lain…</option>`]);
+    const pilihLain = RM_LAIN[r.nisn] && !r.dikunci ? rmPilihLainHtml(r.nisn, v) : "";
     const lv = (r.level || []).map((g) => `<span class="lencana ${g.kuasai ? "baik" : "buruk"}" title="${esc(g.tingkat_nama)}: ${g.benar} dari ${g.n} benar">${esc(rmLevelTeks(g))}</span>`).join(" ");
     const um = r.umum ? `<b>${r.umum.nilai}</b>${(r.umum.materi || []).filter((m) => m.benar * 3 < m.n * 2).length ? `<br><span class="kecil redup">lemah: ${esc(r.umum.materi.filter((m) => m.benar * 3 < m.n * 2).map((m) => m.materi).join(", "))}</span>` : ""}` : '<span class="redup">–</span>';
-    return `<tr><td><input type="checkbox" data-rmc="${esc(r.nisn)}" ${RM_CENTANG[r.nisn] ? "checked" : ""} ${r.ikut && !r.dikunci ? "" : "disabled"} aria-label="Pilih ${esc(r.nama)}"></td>
+    return `<tr><td><input type="checkbox" data-rmc="${esc(r.nisn)}" ${RM_CENTANG[r.nisn] ? "checked" : ""} ${rmBisa(r) ? "" : "disabled"} aria-label="Pilih ${esc(r.nama)}"></td>
       <td><b>${esc(r.nama)}</b><br><span class="kecil redup">${esc(r.kelas)} · ${esc(r.nisn)}</span></td><td>${esc(r.kelompok)}${r.tahapan ? `<br><span class="kecil redup">tahapan ${esc(r.tahapan)}</span>` : ""}</td>
       <td>${esc(rmPosisiTeks(r.posisi))}</td><td>${lv || '<span class="redup">–</span>'}</td>
       <td><b>${esc(rmSaranTeks[r.saran] || r.saran)}</b><br><span class="kecil redup">${esc(r.alasan)}</span>${r.luar_tahapan ? '<br><span class="lencana emas">di luar tahapan</span>' : ""}${r.dikunci ? '<br><span class="lencana buruk" title="Posisi siswa ini dikunci; tidak ikut dipindah">🔒 posisi dikunci</span>' : ""}</td>
-      <td>${r.ikut ? `<select data-rmp="${esc(r.nisn)}" ${r.dikunci ? "disabled" : ""} aria-label="Posisi semester depan ${esc(r.nama)}">${opsi.join("")}</select>` : '<span class="redup">–</span>'}</td><td>${um}</td></tr>`;
+      <td><select data-rmp="${esc(r.nisn)}" ${r.dikunci ? "disabled" : ""} aria-label="Posisi semester depan ${esc(r.nama)}">${opsi.join("")}</select>${pilihLain}</td><td>${um}</td></tr>`;
   }).join("")}</tbody>`;
-  $("t-rekom").querySelectorAll("[data-rmp]").forEach((s) => { s.value = RM_PILIH[s.dataset.rmp]; s.onchange = () => { RM_PILIH[s.dataset.rmp] = s.value; RM_CENTANG[s.dataset.rmp] = s.value !== "tetap"; gambarRekom(); }; });
+  $("t-rekom").querySelectorAll("[data-rmp]").forEach((s) => { s.value = RM_PILIH[s.dataset.rmp] || "tetap"; s.onchange = () => {
+    const n = s.dataset.rmp;
+    if (s.value === "lain") {   // mulai dari posisi sekarang (atau pilihan sebelumnya), lalu guru memilih di bawahnya
+      const r = RM.find((x) => x.nisn === n), lama = RM_PILIH[n];
+      RM_PILIH[n] = lama && lama !== "tetap" ? lama : r && r.posisi ? rmLv(r.posisi.tingkat, r.posisi.level) : rmLv(G.tingkat[0].kode, (G.tingkat[0].level[0] || {}).level || 1);
+      RM_LAIN[n] = true;
+    } else { RM_PILIH[n] = s.value; RM_LAIN[n] = false; }
+    RM_CENTANG[n] = RM_PILIH[n] !== "tetap"; gambarRekom(); }; });
+  $("t-rekom").querySelectorAll("[data-rmt]").forEach((s) => s.onchange = () => {
+    const t = G.tingkat.find((x) => x.kode === s.value), l = t && t.level.length ? t.level[0].level : 1;
+    RM_PILIH[s.dataset.rmt] = rmLv(s.value, l); RM_CENTANG[s.dataset.rmt] = true; gambarRekom(); });
+  $("t-rekom").querySelectorAll("[data-rml]").forEach((s) => s.onchange = () => {
+    RM_PILIH[s.dataset.rml] = rmLv(RM_PILIH[s.dataset.rml].split("|")[0], s.value); RM_CENTANG[s.dataset.rml] = true; gambarRekom(); });
   $("t-rekom").querySelectorAll("[data-rmc]").forEach((c) => c.onchange = () => { RM_CENTANG[c.dataset.rmc] = c.checked; rmHitung(); });
   rmHitung();
 }
 function rmHitung() {
-  const L = rmTampil().filter((r) => r.ikut && !r.dikunci), n = L.filter((r) => RM_CENTANG[r.nisn]).length;
+  const L = rmTampil().filter(rmBisa), n = L.filter((r) => RM_CENTANG[r.nisn]).length;
   $("rm-n").textContent = n ? ` ${n} siswa dicentang` : "";
   $("rm-semua").checked = L.length > 0 && n === L.length;
 }
 $("rm-saring").onchange = () => gambarRekom();
 $("rm-muat").onclick = () => muatRekom();
-$("rm-semua").onchange = (ev) => { rmTampil().filter((r) => r.ikut && !r.dikunci).forEach((r) => { RM_CENTANG[r.nisn] = ev.target.checked; }); gambarRekom(); };
+$("rm-semua").onchange = (ev) => { rmTampil().filter(rmBisa).forEach((r) => { RM_CENTANG[r.nisn] = ev.target.checked; }); gambarRekom(); };
 $("rm-terapkan").onclick = async () => {
   // Hanya siswa yang tampil (kelompok & saringan sekarang) yang diterapkan.
-  const L = rmTampil().filter((r) => r.ikut && !r.dikunci && RM_CENTANG[r.nisn] && RM_PILIH[r.nisn] && RM_PILIH[r.nisn] !== "tetap");
-  const nTetap = rmTampil().filter((r) => r.ikut && RM_CENTANG[r.nisn] && RM_PILIH[r.nisn] === "tetap").length;
+  const L = rmTampil().filter((r) => rmBisa(r) && RM_CENTANG[r.nisn] && RM_PILIH[r.nisn] && RM_PILIH[r.nisn] !== "tetap");
+  const nTetap = rmTampil().filter((r) => rmBisa(r) && RM_CENTANG[r.nisn] && (RM_PILIH[r.nisn] || "tetap") === "tetap").length;
   if (!L.length) return toast(nTetap ? "Siswa yang dicentang semuanya Tetap; tidak ada posisi yang perlu diubah." : "Centang siswa yang posisinya akan dipindah.");
   const daftar = L.slice(0, 15).map((r) => { const [t, l] = RM_PILIH[r.nisn].split("|"); return `• ${r.nama}: ${rmPosisiTeks(r.posisi)} → ${namaTingkat(t)} level ${l}`; }).join("\n");
   if (!confirm(`Pindahkan posisi ${L.length} siswa?\n\n${daftar}${L.length > 15 ? `\n… dan ${L.length - 15} siswa lain` : ""}${nTetap ? `\n\n${nTetap} siswa yang dicentang tetap di posisinya (tidak diubah).` : ""}\n\nTahapan siswa tidak berubah. Sesi Matdas siswa yang sedang berjalan ditutup.`)) return;
   const b = $("rm-terapkan"); b.disabled = true;
   try {
     const r = await rpc("mtd_klaster_terapkan", { p_pin: PIN, p_pilih: L.map((x) => { const [t, l] = RM_PILIH[x.nisn].split("|"); return { nisn: x.nisn, tingkat: t, level: +l }; }) });
-    L.forEach((x) => { RM_CENTANG[x.nisn] = false; delete RM_PILIH[x.nisn]; });
+    L.forEach((x) => { RM_CENTANG[x.nisn] = false; delete RM_PILIH[x.nisn]; RM_LAIN[x.nisn] = false; });
     toast(`Posisi ${r.diatur} siswa dipindah.${r.dilewati ? ` ${r.dilewati} siswa berposisi terkunci dilewati.` : ""}`); await muatRekom();
   } catch (e) { toast("Gagal menerapkan: " + e.message); }
   finally { b.disabled = false; }
@@ -3561,7 +3591,7 @@ $("rm-terapkan").onclick = async () => {
 $("rm-unduh").onclick = (ev) => jalankanUnduh(ev.currentTarget, async () => {
   if (!RM) throw new Error("Rekomendasi belum dimuat.");
   const L = rmTampil(), k = pilKel(), nama = `Rekomendasi_Matdas_${potongNama(k || "Semua")}_${tglBerkas()}.xlsx`;
-  const pilihTeks = (r) => { const v = RM_PILIH[r.nisn]; if (!r.ikut) return ""; if (!v || v === "tetap") return "Tetap: " + rmPosisiTeks(r.posisi); const [t, l] = v.split("|"); return `${namaTingkat(t)} · level ${l}`; };
+  const pilihTeks = (r) => { const v = RM_PILIH[r.nisn]; if (!r.ikut && (!v || v === "tetap")) return ""; if (!v || v === "tetap") return "Tetap: " + rmPosisiTeks(r.posisi); const [t, l] = v.split("|"); return `${namaTingkat(t)} · level ${l}`; };
   await unduhBukuXLSX({ namaBerkas: nama, judulBuku: "Rekomendasi Posisi Matdas", lembar: [{ nama: "Rekomendasi", judul: "Rekomendasi Posisi Semester Depan", sub: k ? `Kelompok ${k}` : "Semua kelompok",
     info: [["Dasar", "Tes klaster Matdas; level dikuasai bila benar ≥ 2/3 soal"], ["Jumlah siswa", `${L.length}`]],
     kolom: [{ t: "No", w: 5, rata: "center" }, { t: "Nama", w: 30, tebal: true }, { t: "NISN", w: 13, rata: "center" }, { t: "Rombel", w: 9, rata: "center" }, { t: "Kelompok", w: 11, rata: "center" },
@@ -4237,7 +4267,7 @@ window.addEventListener("resize", () => { clearTimeout(ukurT); ukurT = setTimeou
 /* ----------------------------------------------------------- mulai */
 (() => { const p = ssGet(KUNCI_PIN, null); if (p) masuk(p, true); })();
 </script>
-<script src="assets/rapor.js?v=7"></script>
+<script src="assets/rapor.js?v=8"></script>
 <script>
 /* Tombol mata di kotak PIN (13 Okt 2026): ketuk untuk melihat PIN yang diketik, ketuk lagi untuk menyembunyikan.
    Berdiri sendiri (gaya disisipkan di sini) supaya sama di semua aplikasi. Kotak PIN ditandai data-lihat. */
