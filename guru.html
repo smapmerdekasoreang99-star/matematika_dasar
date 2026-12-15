@@ -3596,14 +3596,30 @@ function gambarRekom() {
       RM_PILIH[n] = lama && lama !== "tetap" ? lama : r && r.posisi ? rmLv(r.posisi.tingkat, r.posisi.level) : rmLv(G.tingkat[0].kode, (G.tingkat[0].level[0] || {}).level || 1);
       RM_LAIN[n] = true;
     } else { RM_PILIH[n] = s.value; RM_LAIN[n] = false; }
-    RM_CENTANG[n] = RM_PILIH[n] !== "tetap"; gambarRekom(); }; });
+    RM_CENTANG[n] = RM_PILIH[n] !== "tetap"; rmGambarAjeg(n, RM_LAIN[n] ? "data-rmt" : "data-rmp"); }; });
   $("t-rekom").querySelectorAll("[data-rmt]").forEach((s) => s.onchange = () => {
     const t = G.tingkat.find((x) => x.kode === s.value), l = t && t.level.length ? t.level[0].level : 1;
-    RM_PILIH[s.dataset.rmt] = rmLv(s.value, l); RM_CENTANG[s.dataset.rmt] = true; gambarRekom(); });
+    RM_PILIH[s.dataset.rmt] = rmLv(s.value, l); RM_CENTANG[s.dataset.rmt] = true; rmGambarAjeg(s.dataset.rmt, "data-rml"); });
   $("t-rekom").querySelectorAll("[data-rml]").forEach((s) => s.onchange = () => {
-    RM_PILIH[s.dataset.rml] = rmLv(RM_PILIH[s.dataset.rml].split("|")[0], s.value); RM_CENTANG[s.dataset.rml] = true; gambarRekom(); });
+    RM_PILIH[s.dataset.rml] = rmLv(RM_PILIH[s.dataset.rml].split("|")[0], s.value); RM_CENTANG[s.dataset.rml] = true; rmGambarAjeg(s.dataset.rml, "data-rml"); });
   $("t-rekom").querySelectorAll("[data-rmc]").forEach((c) => c.onchange = () => { RM_CENTANG[c.dataset.rmc] = c.checked; rmHitung(); });
   rmHitung();
+}
+// 15 Des 2026 (laporan user): menggambar ulang tabel membuat layar meloncat. Baris siswa yang sedang diubah (atau
+// bilah aksi) dijaga tetap di tempat yang sama di layar, gulir tabel dipulihkan, lalu fokus pindah ke pilihan berikutnya.
+function rmGambarAjeg(nisn, fokus) {
+  const cari = () => nisn ? document.querySelector(`#t-rekom [data-rmp="${CSS.escape(nisn)}"]`) : $("rm-semua");
+  const gl = $("t-rekom").closest(".gulir"), el = cari(), atas = el ? el.getBoundingClientRect().top : null;
+  const gx = gl ? gl.scrollLeft : 0, gy = gl ? gl.scrollTop : 0;
+  gambarRekom();
+  if (gl) { gl.scrollLeft = gx; gl.scrollTop = gy; }
+  const baru = cari();
+  if (baru && atas != null) {
+    const d = baru.getBoundingClientRect().top - atas;
+    if (d && gl && gl.scrollHeight > gl.clientHeight + 1 && gl.contains(baru)) gl.scrollTop += d;
+    const d2 = baru.getBoundingClientRect().top - atas; if (d2) window.scrollBy(0, d2);
+  }
+  if (nisn && fokus) { const f = document.querySelector(`#t-rekom [${fokus}="${CSS.escape(nisn)}"]`); if (f) f.focus({ preventScroll: true }); }
 }
 function rmHitung() {
   const L = rmTampil().filter(rmBisa), n = L.filter((r) => RM_CENTANG[r.nisn]).length;
@@ -3612,7 +3628,7 @@ function rmHitung() {
 }
 $("rm-saring").onchange = () => gambarRekom();
 $("rm-muat").onclick = () => muatRekom();
-$("rm-semua").onchange = (ev) => { rmTampil().filter(rmBisa).forEach((r) => { RM_CENTANG[r.nisn] = ev.target.checked; }); gambarRekom(); };
+$("rm-semua").onchange = (ev) => { rmTampil().filter(rmBisa).forEach((r) => { RM_CENTANG[r.nisn] = ev.target.checked; }); rmGambarAjeg(null); };
 $("rm-terapkan").onclick = async () => {
   // Hanya siswa yang tampil (kelompok & saringan sekarang) yang diterapkan.
   const L = rmTampil().filter((r) => rmBisa(r) && RM_CENTANG[r.nisn] && RM_PILIH[r.nisn] && RM_PILIH[r.nisn] !== "tetap");
