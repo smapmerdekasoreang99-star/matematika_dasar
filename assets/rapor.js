@@ -289,36 +289,39 @@ function rpGambar() {
   $("rp-ringkas").textContent = `${RP.cakupan === "kelompok" ? "Kelompok" : "Kelas"} ${RP.nilai} · ${L.length} siswa` + (RP.cakupan === "kelompok" ? ` dari ${nKelas} kelas` : "");
 }
 
-/* ---------- pengaturan rapor (admin): target kelas + batas pemilih catatan ---------- */
+/* ---------- pengaturan rapor: target kelas + batas pemilih catatan ----------
+   16 Des 2026 (keputusan user): operator melihat & mengubah semua kelompok; guru hanya MELIHAT pengaturan
+   untuk kelompoknya (target kelas kelompoknya saja, isian dimatikan, tanpa tombol Simpan). Server tetap admin saja. */
 function rpGambarAtur() {
   const box = $("rp-atur"); if (!box) return;
-  // Guru: hanya bagian kehadiran (rp-hadir) di dalam lipatan ini; admin: pengaturan + kehadiran seperti semula.
   box.classList.remove("hidden");
   const admin = PERAN === "admin";
-  $("rp-atur-judul").innerHTML = admin ? "<b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan, kehadiran siswa"
-    : "<b>Kehadiran siswa</b>: unduh templat, isi dari absensi, lalu unggah";
-  $("rp-atur-isi").classList.toggle("hidden", !admin);
-  $("rp-hadir").classList.toggle("rp-bagian", admin);
-  if (!admin) return;
+  const kelasSaya = admin ? ["10", "11", "12"]
+    : [...new Set((G.kelompok || []).map((k) => (String(k).match(/^MD(\d{2})/) || [])[1]).filter(Boolean))].sort();
+  $("rp-atur-judul").innerHTML = admin ? "<b>Pengaturan rapor</b> (operator): target akhir semester &amp; batas pemilih catatan, semua kelompok"
+    : "<b>Pengaturan rapor</b> untuk kelompok Anda: hanya dilihat, diubah oleh operator";
   // Pengaturan tersimpan ikut data rapor; sebelum dimuat jangan ditampilkan (Simpan bisa menimpa target dengan kosong).
   if (!RP.data) { $("rp-atur-isi").innerHTML = '<p class="kecil redup">Pilih kelompok atau kelas dulu untuk memuat pengaturan yang tersimpan.</p>'; return; }
   const a = RP.data.atur || {}, t = a.target || {}, b = { ...RAPOR_BATAS, ...(a.batas || {}) };
+  const dis = admin ? "" : " disabled";
   const opsi = (k) => `<option value="">— tanpa target —</option>` + G.tingkat.map((x) => `<option value="${esc(x.kode)}" ${t[k] === x.kode ? "selected" : ""}>${esc(x.kode)} · ${esc(rpMateri(x.nama))}</option>`).join("");
   $("rp-atur-isi").innerHTML = `<div class="rp-bagian">
       <h3 class="rp-sub">🎯 Target akhir semester</h3>
       <p>Materi yang diharapkan sudah tuntas di akhir semester. Rapor memakainya untuk patokan "di atas / sesuai target / perlu dikejar" (siswa bertahapan khusus tidak diberi patokan).</p>
-      <div class="rp-grid">${["10", "11", "12"].map((k) => `<label>Kelompok MD${k}<select data-rpt="${k}">${opsi(k)}</select></label>`).join("")}</div>
+      <div class="rp-grid">${kelasSaya.length ? kelasSaya.map((k) => `<label>Kelompok MD${k}<select data-rpt="${k}"${dis}>${opsi(k)}</select></label>`).join("") : '<span class="kecil redup">Anda belum memegang kelompok Matdas.</span>'}</div>
     </div>
     <div class="rp-bagian">
       <h3 class="rp-sub">✍️ Batas pemilih catatan guru</h3>
       <p>Hanya untuk memilih kalimat catatan guru otomatis; angka ini tidak dicetak di rapor.</p>
       <div class="rp-grid">
-        <label>Kehadiran dianggap kurang bila di bawah<input type="number" min="0" max="100" id="rp-b-hadir" value="${b.hadir}"><small>dalam persen (%)</small></label>
-        <label>Ketelitian dianggap kurang bila benar di bawah<input type="number" min="0" max="100" id="rp-b-benar" value="${b.benar}"><small>dalam persen (%)</small></label>
-        <label>Rajin latihan mandiri bila paling sedikit<input type="number" min="0" max="10000" id="rp-b-mandiri" value="${b.mandiri}"><small>dalam menit per semester</small></label>
+        <label>Kehadiran dianggap kurang bila di bawah<input type="number" min="0" max="100" id="rp-b-hadir" value="${b.hadir}"${dis}><small>dalam persen (%)</small></label>
+        <label>Ketelitian dianggap kurang bila benar di bawah<input type="number" min="0" max="100" id="rp-b-benar" value="${b.benar}"${dis}><small>dalam persen (%)</small></label>
+        <label>Rajin latihan mandiri bila paling sedikit<input type="number" min="0" max="10000" id="rp-b-mandiri" value="${b.mandiri}"${dis}><small>dalam menit per semester</small></label>
       </div>
-      <div class="rp-simpan"><button class="utama" id="rp-atur-simpan">Simpan pengaturan rapor</button></div>
+      ${admin ? '<div class="rp-simpan"><button class="utama" id="rp-atur-simpan">Simpan pengaturan rapor</button></div>'
+        : '<p class="rp-lihat-saja">ℹ️ Pengaturan ini diatur operator. Hubungi operator bila perlu diubah.</p>'}
     </div>`;
+  if (!admin) return;
   $("rp-atur-simpan").onclick = async () => {
     const v = { target: {}, batas: { hadir: +$("rp-b-hadir").value, benar: +$("rp-b-benar").value, mandiri: +$("rp-b-mandiri").value } };
     document.querySelectorAll("[data-rpt]").forEach((s) => { v.target[s.dataset.rpt] = s.value || null; });

@@ -943,7 +943,10 @@ body.lihat .ubah { display: none !important; }
             #rp-atur{border:1px solid var(--garis);border-radius:var(--r2);background:var(--kertas-2)}
             #rp-atur>summary{padding:12px var(--j3);cursor:pointer;font-size:var(--h-m)}
             #rp-atur[open]>summary{border-bottom:1px solid var(--garis)}
-            #rp-atur-isi,#rp-hadir{padding:var(--j3) var(--j4)}
+            #rp-atur-isi{padding:var(--j3) var(--j4)}
+            #rp-hadir{margin-top:var(--j4);padding:var(--j3) var(--j4);border:1px solid var(--garis);border-radius:var(--r2);background:var(--kertas-2)}
+            #rp-hadir:empty{display:none}
+            .rp-lihat-saja{margin:var(--j3) 0 0;font-size:var(--h-s);color:var(--tinta-2)}
             .rp-sub{margin:0 0 4px;font-size:var(--h-m);color:var(--tinta)}
             .rp-sub+p{margin:0 0 var(--j3);font-size:var(--h-s);color:var(--tinta-2);line-height:1.5}
             .rp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--j3)}
@@ -952,7 +955,6 @@ body.lihat .ubah { display: none !important; }
             .rp-grid select,.rp-grid input{width:100%;max-width:none;height:44px;box-sizing:border-box;margin:0}
             .rp-grid small{font-weight:400;color:var(--tinta-3)}
             .rp-bagian+.rp-bagian{margin-top:var(--j4);padding-top:var(--j4);border-top:1px solid var(--garis)}
-            #rp-hadir.rp-bagian{margin-top:0;border-top:1px solid var(--garis)}
             /* 16 Des 2026: ringkasan kehadiran yang sudah diunggah per kelompok */
             .rp-ha-ringkas{display:grid;gap:var(--j2);margin:0 0 var(--j3)}
             .rp-ha-kel{padding:8px 12px;background:var(--kertas-3);border-radius:var(--r1);font-size:var(--h-s);color:var(--tinta);line-height:1.6}
@@ -1000,10 +1002,11 @@ body.lihat .ubah { display: none !important; }
             <button class="utama" id="rp-terbit" disabled title="Simpan rapor semua siswa yang tampil supaya bisa dilihat siswa lewat link">Terbitkan untuk siswa</button>
           </div>
           <div id="rp-isi"></div>
-          <!-- 15 Des 2026: kehadiran rapor seluruhnya dari absensi yang diunggah guru/operator, di tempat lamanya (di bawah
-               Pengaturan rapor). Guru melihat bagian ini saja (judul diganti di rpGambarAtur), untuk kelompoknya sendiri. -->
-          <details id="rp-atur" class="hidden" style="margin-top:var(--j4)"><summary class="kecil" id="rp-atur-judul"><b>Pengaturan rapor</b> (admin): target kelas &amp; batas pemilih catatan</summary><div id="rp-atur-isi"></div>
-            <div id="rp-hadir"></div></details>
+          <!-- 15 Des 2026: kehadiran rapor seluruhnya dari absensi yang diunggah guru/operator (guru: kelompoknya, operator: semua).
+               16 Des 2026 (permintaan user): kotak kehadiran selalu tampil, di atas Pengaturan rapor; Pengaturan rapor
+               dilihat guru untuk kelompoknya saja (tanpa mengubah), operator melihat & mengubah semua. -->
+          <div id="rp-hadir"></div>
+          <details id="rp-atur" class="hidden" style="margin-top:var(--j4)"><summary class="kecil" id="rp-atur-judul"><b>Pengaturan rapor</b>: target akhir semester &amp; batas pemilih catatan</summary><div id="rp-atur-isi"></div></details>
         </div>
       </div>
       <!-- Peringkat: sekolah / angkatan / kelompok, menurut periode -->
@@ -4331,7 +4334,7 @@ window.addEventListener("resize", () => { clearTimeout(ukurT); ukurT = setTimeou
 /* ----------------------------------------------------------- mulai */
 (() => { const p = ssGet(KUNCI_PIN, null); if (p) masuk(p, true); })();
 </script>
-<script src="assets/rapor.js?v=10"></script>
+<script src="assets/rapor.js?v=11"></script>
 <script>
 /* Tombol mata di kotak PIN (13 Okt 2026): ketuk untuk melihat PIN yang diketik, ketuk lagi untuk menyembunyikan.
    Berdiri sendiri (gaya disisipkan di sini) supaya sama di semua aplikasi. Kotak PIN ditandai data-lihat. */
