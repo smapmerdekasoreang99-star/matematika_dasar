@@ -351,7 +351,8 @@ function rpGambarHadir() {
     <span class="kecil redup" id="rp-ha-info"></span>
     <ul class="rp-aturan">
       <li>Hadir + Sakit + Izin + Alpa tidak boleh lebih dari Jumlah pertemuan. Sakit/Izin/Alpa yang kosong dianggap 0.</li>
-      <li>Untuk menghapus isian seorang siswa, kosongkan Jumlah pertemuan dan Hadir.</li>
+      <li>Baris yang dibiarkan kosong <b>dilewati</b>: isian yang sudah tersimpan tidak berubah. Untuk menghapus isian seorang siswa, tulis <b>hapus</b> di kolom Jumlah pertemuan.</li>
+      <li>Sebelum menyimpan, angka yang sudah tersimpan dan akan diganti ditampilkan dulu untuk disetujui.</li>
       <li>Siswa yang belum diisi tertulis "Kehadiran belum diisi" di rapor.</li>
       <li>Rapor yang sudah diterbitkan perlu <b>diterbitkan lagi</b> agar angka baru tampil.</li>
     </ul>`;
@@ -389,15 +390,19 @@ async function rpHadirAwalTemplat(tombol) {
   try {
     const d = await rpc("mtd_hadir_awal_daftar", { p_pin: PIN }), L = d.siswa || [];
     const kosong = (v) => v == null ? "" : v, adaIsi = (s) => s.pert != null;
-    await unduhBukuXLSX({ namaBerkas: `Kehadiran_Matdas_${tglBerkas()}.xlsx`, judulBuku: "Kehadiran Matdas", lembar: [{
-      nama: "Kehadiran", judul: "Kehadiran Matdas semester ini (untuk rapor)", sub: `Periode ${d.periode}`,
-      info: [["Cara isi", "Isi lima kolom terakhir dengan bilangan bulat. Hadir + Sakit + Izin + Alpa tidak boleh lebih dari Jumlah pertemuan; Sakit/Izin/Alpa kosong = 0. Kosongkan Jumlah pertemuan dan Hadir untuk menghapus. Jangan ubah kolom NISN."]],
+    // 16 Des 2026 (permintaan user): guru mendapat satu lembar per kelompok Matdas; operator satu lembar semua siswa.
+    const kel = [...new Set(L.map((s) => s.kelompok))].sort((x, y) => x.localeCompare(y, "id", { numeric: true }));
+    const grup = PERAN === "admin" || !kel.length ? [{ nama: "Kehadiran", judul: "Kehadiran Matdas semester ini (untuk rapor)", S: L }]
+      : kel.map((k) => ({ nama: k, judul: `Kehadiran Matdas kelompok ${k} semester ini (untuk rapor)`, S: L.filter((s) => s.kelompok === k) }));
+    await unduhBukuXLSX({ namaBerkas: `Kehadiran_Matdas_${tglBerkas()}.xlsx`, judulBuku: "Kehadiran Matdas", lembar: grup.map((g) => ({
+      nama: g.nama, judul: g.judul, sub: `Periode ${d.periode}`,
+      info: [["Cara isi", "Isi lima kolom terakhir dengan bilangan bulat. Hadir + Sakit + Izin + Alpa tidak boleh lebih dari Jumlah pertemuan; Sakit/Izin/Alpa kosong = 0. Baris kosong dilewati (isian lama tetap); tulis hapus di Jumlah pertemuan untuk menghapus. Jangan ubah kolom NISN."]],
       kolom: [{ t: RP_HA_KOLOM[0], w: 6, rata: "center" }, { t: RP_HA_KOLOM[1], w: 14, rata: "center", fmt: "@" }, { t: RP_HA_KOLOM[2], w: 34 },
         { t: RP_HA_KOLOM[3], w: 10, rata: "center" }, { t: RP_HA_KOLOM[4], w: 12, rata: "center" },
         ...RP_HA_KOLOM.slice(5).map((t) => ({ t, w: t === "Jumlah pertemuan" ? 13 : 9, rata: "center", tebal: true }))],
-      baris: L.map((s, i) => [i + 1, String(s.nisn), s.nama, s.kelas, s.kelompok, kosong(s.pert), kosong(s.hadir),
-        adaIsi(s) ? kosong(s.sakit) : "", adaIsi(s) ? kosong(s.izin) : "", adaIsi(s) ? kosong(s.alpa) : ""]), beku: 0 }] });
-    $("rp-ha-info").textContent = `Templat ${L.length} siswa diunduh; ${L.filter(adaIsi).length} sudah berisi.`;
+      baris: g.S.map((s, i) => [i + 1, String(s.nisn), s.nama, s.kelas, s.kelompok, kosong(s.pert), kosong(s.hadir),
+        adaIsi(s) ? kosong(s.sakit) : "", adaIsi(s) ? kosong(s.izin) : "", adaIsi(s) ? kosong(s.alpa) : ""]), beku: 0 })) });
+    $("rp-ha-info").textContent = `Templat ${L.length} siswa diunduh${grup.length > 1 ? ` (${grup.length} lembar, satu per kelompok)` : ""}; ${L.filter(adaIsi).length} sudah berisi.`;
   } catch (e) { console.error(e); toast("Gagal menyiapkan templat: " + e.message); }
   finally { tombol.disabled = false; tombol.textContent = lama; }
 }
@@ -409,40 +414,64 @@ async function rpHadirAwalUnggah(berkas) {
     await wb.xlsx.load(await berkas.arrayBuffer());
     const nilai = (c) => { let v = c && c.value; if (v && typeof v === "object") v = v.result !== undefined ? v.result : v.richText ? v.richText.map((t) => t.text).join("") : v.text !== undefined ? v.text : ""; return v == null ? "" : String(v).trim(); };
     const norm = (t) => t.toLowerCase().replace(/\s+/g, " ");
-    let ws = null, rJudul = 0, kol = {};
+    // 16 Des 2026: templat guru berisi satu lembar per kelompok → semua lembar yang berkolom NISN/Jumlah pertemuan/Hadir dibaca.
+    const lembar = [];
     for (const w of wb.worksheets) {
-      for (let r = 1; r <= Math.min(w.rowCount, 40) && !rJudul; r++) {
+      for (let r = 1; r <= Math.min(w.rowCount, 40); r++) {
         const row = w.getRow(r), k = {};
         for (let c = 1; c <= Math.max(row.cellCount, 12); c++) { const t = norm(nilai(row.getCell(c))); RP_HA_KOLOM.forEach((h, i) => { if (t === norm(h)) k[i] = c; }); }
-        if (k[1] && k[5] && k[6]) { ws = w; rJudul = r; kol = k; }
+        if (k[1] && k[5] && k[6]) { lembar.push({ ws: w, rJudul: r, kol: k }); break; }
       }
-      if (ws) break;
     }
-    if (!ws) throw new Error("Kolom NISN / Jumlah pertemuan / Hadir tidak ditemukan. Pakai templat terbaru yang diunduh dari sini.");
-    const isi = [], salah = [], lihat = new Set();
+    if (!lembar.length) throw new Error("Kolom NISN / Jumlah pertemuan / Hadir tidak ditemukan. Pakai templat terbaru yang diunduh dari sini.");
+    const isi = [], salah = [], lihat = new Set(); let lewat = 0;
     const angka = (t) => (t === "" || t === "–" || t === "-") ? null : /^\d+$/.test(t) ? +t : NaN;
+    for (const { ws, rJudul, kol } of lembar) {
     const sel = (row, i) => kol[i] ? angka(nilai(row.getCell(kol[i]))) : null;
+    const tempat = (r) => lembar.length > 1 ? `lembar ${ws.name} baris ${r}` : `baris ${r}`;
     for (let r = rJudul + 1; r <= ws.rowCount; r++) {
       const row = ws.getRow(r); let nisn = nilai(row.getCell(kol[1])).replace(/\s/g, "");
       if (!/^\d+$/.test(nisn)) continue;   // baris kosong / keterangan di bawah tabel
       if (/^\d{1,9}$/.test(nisn)) nisn = nisn.padStart(10, "0");   // NISN yang berubah jadi angka (nol depan hilang)
-      const p = sel(row, 5), h = sel(row, 6), s = sel(row, 7), iz = sel(row, 8), al = sel(row, 9), nama = kol[2] ? nilai(row.getCell(kol[2])) : nisn;
-      if (lihat.has(nisn)) { salah.push(`baris ${r}: NISN ${nisn} muncul dua kali`); continue; }
+      const nama = kol[2] ? nilai(row.getCell(kol[2])) : nisn;
+      if (lihat.has(nisn)) { salah.push(`${tempat(r)}: NISN ${nisn} muncul dua kali`); continue; }
       lihat.add(nisn);
+      // 16 Des 2026: "hapus" di Jumlah pertemuan = hapus isian siswa ini; baris kosong = dilewati (isian lama tetap).
+      if (norm(nilai(row.getCell(kol[5]))) === "hapus") { isi.push({ nisn, pert: null, hadir: null }); continue; }
+      const p = sel(row, 5), h = sel(row, 6), s = sel(row, 7), iz = sel(row, 8), al = sel(row, 9);
+      if (p == null && h == null && s == null && iz == null && al == null) { lewat++; continue; }
       const tot = (h || 0) + (s || 0) + (iz || 0) + (al || 0);
-      if ([p, h, s, iz, al].some((x) => Number.isNaN(x))) salah.push(`baris ${r} (${nama}): isi dengan bilangan bulat`);
-      else if ((p == null) !== (h == null)) salah.push(`baris ${r} (${nama}): isi Jumlah pertemuan dan Hadir, atau kosongkan keduanya`);
-      else if (p == null && (s || iz || al)) salah.push(`baris ${r} (${nama}): Sakit/Izin/Alpa diisi tetapi Jumlah pertemuan kosong`);
-      else if (p != null && p > 200) salah.push(`baris ${r} (${nama}): pertemuan ${p} terlalu banyak (maks 200)`);
-      else if (p != null && tot > p) salah.push(`baris ${r} (${nama}): hadir + sakit + izin + alpa = ${tot}, lebih dari pertemuan ${p}`);
-      else isi.push(p == null ? { nisn, pert: null, hadir: null } : { nisn, pert: p, hadir: h, sakit: s || 0, izin: iz || 0, alpa: al || 0 });
+      if ([p, h, s, iz, al].some((x) => Number.isNaN(x))) salah.push(`${tempat(r)} (${nama}): isi dengan bilangan bulat`);
+      else if (p == null) salah.push(`${tempat(r)} (${nama}): Jumlah pertemuan kosong (isi angkanya, atau tulis "hapus" untuk menghapus)`);
+      else if (h == null) salah.push(`${tempat(r)} (${nama}): Hadir kosong (isi angkanya)`);
+      else if (p != null && p > 200) salah.push(`${tempat(r)} (${nama}): pertemuan ${p} terlalu banyak (maks 200)`);
+      else if (p != null && tot > p) salah.push(`${tempat(r)} (${nama}): hadir + sakit + izin + alpa = ${tot}, lebih dari pertemuan ${p}`);
+      else isi.push({ nisn, pert: p, hadir: h, sakit: s || 0, izin: iz || 0, alpa: al || 0 });
+    }
     }
     if (salah.length) { info.textContent = ""; alert(`Berkas belum bisa disimpan (${salah.length} masalah):\n\n` + salah.slice(0, 15).join("\n") + (salah.length > 15 ? `\n… dan ${salah.length - 15} lagi` : "")); return; }
-    const nIsi = isi.filter((x) => x.pert != null).length;
-    if (!isi.length) { info.textContent = "Tidak ada baris siswa di berkas."; return; }
-    if (!confirm(`Simpan kehadiran Matdas?\n\n${nIsi} siswa berisi angka, ${isi.length - nIsi} siswa kosong (isian lamanya, bila ada, dihapus).`)) { info.textContent = ""; return; }
+    if (!isi.length) { info.textContent = lewat ? `Semua ${lewat} baris kosong; tidak ada yang disimpan.` : "Tidak ada baris siswa di berkas."; return; }
+    // 16 Des 2026: bandingkan dengan isian di server agar unggahan (mis. operator dengan templat lama) tidak diam-diam
+    // menimpa/menghapus isian guru. Hapus untuk siswa yang memang belum berisi tidak dikirim.
+    info.textContent = "Memeriksa isian yang sudah ada…";
+    const ada = {}; ((await rpc("mtd_hadir_awal_daftar", { p_pin: PIN })).siswa || []).forEach((x) => { ada[x.nisn] = x; });
+    const teks = (x) => `hadir ${x.hadir}/${x.pert} · S ${x.sakit || 0} · I ${x.izin || 0} · A ${x.alpa || 0}`;
+    const siapa = (n) => ada[n] ? `${ada[n].nama} (${ada[n].kelompok})` : n;
+    const kirim = isi.filter((x) => x.pert != null || (ada[x.nisn] && ada[x.nisn].pert != null));
+    const baru = [], ganti = [], hapus = [];
+    kirim.forEach((x) => {
+      const o = ada[x.nisn], punya = o && o.pert != null;
+      if (x.pert == null) hapus.push(`${siapa(x.nisn)}: ${teks(o)} → dihapus`);
+      else if (!punya) baru.push(x);
+      else if (["pert", "hadir", "sakit", "izin", "alpa"].some((k) => (o[k] || 0) !== (x[k] || 0))) ganti.push(`${siapa(x.nisn)}: ${teks(o)} → ${teks(x)}`);
+    });
+    if (!baru.length && !ganti.length && !hapus.length) { info.textContent = "Tidak ada perubahan: semua angka di berkas sama dengan yang sudah tersimpan."; return; }
+    const ubahan = ganti.concat(hapus);
+    if (!confirm(`Simpan kehadiran Matdas?\n\n${baru.length} siswa baru diisi, ${ganti.length} siswa angkanya DIGANTI, ${hapus.length} siswa DIHAPUS`
+      + `${lewat ? `, ${lewat} baris kosong dilewati (isian lamanya tetap)` : ""}.`
+      + (ubahan.length ? `\n\nIsian yang sudah ada dan akan berubah:\n${ubahan.slice(0, 15).join("\n")}${ubahan.length > 15 ? `\n… dan ${ubahan.length - 15} lagi` : ""}` : ""))) { info.textContent = ""; return; }
     info.textContent = "Menyimpan…";
-    const r = await rpc("mtd_hadir_awal_simpan", { p_pin: PIN, p_isi: isi });
+    const r = await rpc("mtd_hadir_awal_simpan", { p_pin: PIN, p_isi: kirim });
     info.textContent = `Tersimpan: ${r.simpan} siswa${r.hapus ? `, ${r.hapus} dihapus` : ""}.`;
     toast("Kehadiran tersimpan. Terbitkan lagi rapor yang sudah diterbitkan.");
     rpRingkasHadir();
