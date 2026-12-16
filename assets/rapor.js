@@ -148,7 +148,7 @@ function rpIsiKalimat(kode, s, tes) {
 }
 
 /* ---------- keadaan halaman ---------- */
-const RP = { data: null, siswa: [], auto: {}, pilih: {}, terbit: {}, cakupan: "kelompok", nilai: "" };
+const RP = { data: null, siswa: [], auto: {}, pilih: {}, terbit: {}, ulang: {}, cakupan: "kelompok", nilai: "", masa: null };
 
 async function rpPilihan() {
   const sel = $("rp-pilih"); if (!sel) return;
@@ -190,8 +190,8 @@ async function rpMuat() {
     RP.auto[s.nisn] = kd + (((giliran[kunci] - 1) % 5) + 1);
     RP.pilih[s.nisn] = s.catatan || null;
   });
-  await rpMuatTerbit();
-  rpGambar(); rpGambarAtur();
+  await Promise.all([rpMuatTerbit(), rpMuatMasa(false)]);
+  rpGambar(); rpGambarAtur(); rpGambarMasa();
 }
 
 const rpKode = (s) => RP.pilih[s.nisn] || RP.auto[s.nisn];
@@ -199,9 +199,9 @@ const rpTombol = (on) => ["rp-unduh", "rp-unduh-kelas", "rp-terbit", "rp-tarik"]
 
 /* ---------- terbit untuk siswa (rapor.html) ---------- */
 async function rpMuatTerbit() {
-  RP.terbit = {};
+  RP.terbit = {}; RP.ulang = {};
   if (!RP.siswa.length) return;
-  try { (await rpc("mtd_rapor_terbit_status", { p_pin: PIN, p_nisn: RP.siswa.map((s) => s.nisn) }) || []).forEach((x) => { RP.terbit[x.nisn] = x.terbit; }); }
+  try { (await rpc("mtd_rapor_terbit_status", { p_pin: PIN, p_nisn: RP.siswa.map((s) => s.nisn) }) || []).forEach((x) => { RP.terbit[x.nisn] = x.terbit; RP.ulang[x.nisn] = x.ulang || 0; }); }
   catch (e) { toast("Status terbit gagal dimuat: " + e.message); }
 }
 const rpWaktu = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getDate()} ${RP_BULAN[d.getMonth()].slice(0, 3)} ${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -222,9 +222,16 @@ function rpIsiTerbit(s, opsi) {
 
 async function rpTerbitkan(tombol) {
   if (!RP.data || !RP.siswa.length) return toast("Pilih kelompok atau kelas lebih dulu.");
-  const L = RP.siswa, belum = L.filter((s) => rpBelumTerapkan(s, rpTes(s.nisn))).length;
+  // 16 Des 2026: saat rapor dikunci hanya siswa yang dibuka operator yang diterbitkan ulang (lalu terkunci lagi).
+  const kunci = rpMasaSt() === "kunci";
+  if (rpMasaSt() === "tutup") return toast("Masa rapor semester ini belum dibuka operator.");
+  const L = kunci ? RP.siswa.filter((s) => rpDibuka(s.nisn)) : RP.siswa, belum = L.filter((s) => rpBelumTerapkan(s, rpTes(s.nisn))).length;
+  if (!L.length) return toast("Rapor sudah dikunci. Tidak ada siswa yang dibuka operator di daftar ini.");
   const ulang = L.filter((s) => RP.terbit[s.nisn]).length;
-  if (!confirm(`Terbitkan rapor ${L.length} siswa (${RP.cakupan === "kelompok" ? "kelompok" : "kelas"} ${RP.nilai}) agar bisa dilihat siswa lewat link?`
+  if (kunci && !confirm(`Rapor semester ini DIKUNCI. Terbitkan ulang rapor ${L.length} siswa yang dibuka operator?\n\n`
+    + L.map((s) => `• ${s.nama}: ${(rpDibuka(s.nisn) || {}).alasan || ""}`).slice(0, 15).join("\n")
+    + "\n\nSesudah diterbitkan ulang, rapor mereka terkunci lagi dan Word-nya bertanda \"Cetak ulang\".")) return;
+  if (!kunci && !confirm(`Terbitkan rapor ${L.length} siswa (${RP.cakupan === "kelompok" ? "kelompok" : "kelas"} ${RP.nilai}) agar bisa dilihat siswa lewat link?`
     + (ulang ? `\n\n${ulang} siswa sudah pernah diterbitkan; isinya diganti dengan yang sekarang.` : "")
     + (belum ? `\n\nPerhatian: ${belum} siswa masih disarankan kembali tetapi posisinya belum dipindah (belum Terapkan).` : ""))) return;
   const lama = tombol.textContent; tombol.disabled = true; tombol.textContent = "Menerbitkan…";
@@ -235,15 +242,16 @@ async function rpTerbitkan(tombol) {
       const r = await rpc("mtd_rapor_terbitkan", { p_pin: PIN, p_isi: L.slice(i, i + 40).map((s) => ({ nisn: s.nisn, isi: rpIsiTerbit(s, opsi) })) });
       n += (r && r.terbit) || 0;
     }
-    await rpMuatTerbit(); rpGambar();
-    toast(`Rapor ${n} siswa diterbitkan. Bagikan link rapor ke siswa.`);
-  } catch (e) { console.error(e); toast("Gagal menerbitkan: " + e.message); await rpMuatTerbit(); rpGambar(); }
+    await Promise.all([rpMuatTerbit(), rpMuatMasa(false)]); rpGambar(); rpGambarMasa();
+    toast(kunci ? `Rapor ${n} siswa diterbitkan ulang dan dikunci lagi.` : `Rapor ${n} siswa diterbitkan. Bagikan link rapor ke siswa.`);
+  } catch (e) { console.error(e); toast("Gagal menerbitkan: " + e.message); await Promise.all([rpMuatTerbit(), rpMuatMasa(false)]); rpGambar(); rpGambarMasa(); }
   finally { tombol.textContent = lama; tombol.disabled = !RP.siswa.length; }
 }
 
 async function rpTarik(tombol) {
-  const L = RP.siswa.filter((s) => RP.terbit[s.nisn]);
-  if (!L.length) return toast("Belum ada rapor yang diterbitkan untuk siswa yang tampil.");
+  const kunci = rpMasaSt() === "kunci";
+  const L = RP.siswa.filter((s) => RP.terbit[s.nisn] && (!kunci || rpDibuka(s.nisn)));
+  if (!L.length) return toast(kunci ? "Rapor sudah dikunci. Tidak ada siswa yang dibuka operator di daftar ini." : "Belum ada rapor yang diterbitkan untuk siswa yang tampil.");
   if (!confirm(`Batalkan terbitan rapor ${L.length} siswa? Siswa tidak bisa melihat rapornya sampai diterbitkan lagi.`)) return;
   tombol.disabled = true;
   try { const r = await rpc("mtd_rapor_tarik", { p_pin: PIN, p_nisn: L.map((s) => s.nisn) }); toast(`Terbitan ${(r && r.ditarik) || 0} rapor dibatalkan.`); }
@@ -269,9 +277,9 @@ function rpGambar() {
       const kd = rpKode(s);
       return `<tr><td>${i + 1}</td><td><b>${esc(s.nama)}</b><br><span class="kecil redup">${esc(s.kelas)} · ${esc(s.nisn)}</span></td><td>${esc(s.kelompok)}</td>
         <td>${s.posisi ? esc(`${rpMateri(s.posisi.nama_tingkat)} · level ${s.posisi.level}`) : '<span class="redup">belum mulai</span>'}</td>
-        <td style="min-width:320px"><select data-rpc="${esc(s.nisn)}" aria-label="Catatan guru ${esc(s.nama)}" style="max-width:100%">${opsiCatatan(s)}</select>
+        <td style="min-width:320px"><select data-rpc="${esc(s.nisn)}" aria-label="Catatan guru ${esc(s.nama)}" style="max-width:100%"${rpTerkunci(s.nisn) ? ' disabled title="Rapor sudah dikunci operator"' : ""}>${opsiCatatan(s)}</select>
           <div class="kecil" style="margin-top:4px">“${esc(rpIsiKalimat(kd, s, rpTes(s.nisn)))}”</div></td>
-        <td class="kecil">${RP.terbit[s.nisn] ? `<b>Terbit</b><br><span class="redup">${esc(rpWaktu(RP.terbit[s.nisn]))}</span>` : '<span class="redup">Belum</span>'}</td>
+        <td class="kecil">${RP.terbit[s.nisn] ? `<b>Terbit${RP.ulang[s.nisn] ? " ulang" : ""}</b><br><span class="redup">${esc(rpWaktu(RP.terbit[s.nisn]))}</span>` : '<span class="redup">Belum</span>'}${rpDibuka(s.nisn) ? '<br><span class="lencana emas" title="Dibuka operator untuk diperbaiki">🔓 dibuka</span>' : rpTerkunci(s.nisn) ? '<br><span class="redup">🔒 dikunci</span>' : ""}</td>
         <td><button class="garis kecil" data-rpu="${esc(s.nisn)}" title="Cadangan: unduh rapor Word siswa ini saja">Word</button></td></tr>`;
     }).join("")}</tbody></table></div>`;
   $("t-rapor").querySelectorAll("[data-rpc]").forEach((sel) => {
@@ -284,7 +292,7 @@ function rpGambar() {
     };
   });
   $("t-rapor").querySelectorAll("[data-rpu]").forEach((b) => b.onclick = () => rpUnduh(b, RP.siswa.filter((s) => s.nisn === b.dataset.rpu)));
-  rpTombol(true); $("rp-tarik").disabled = !nTerbit;
+  rpTombol(true); $("rp-tarik").disabled = !nTerbit; rpTombolMasa();
   const nKelas = new Set(L.map((s) => s.kelas)).size;
   $("rp-ringkas").textContent = `${RP.cakupan === "kelompok" ? "Kelompok" : "Kelas"} ${RP.nilai} · ${L.length} siswa` + (RP.cakupan === "kelompok" ? ` dari ${nKelas} kelas` : "");
 }
@@ -673,6 +681,96 @@ function rpSusun(s, tes, atur, opsi) {
     catatan: rpIsiKalimat(kd, s, tes), guruNama };
 }
 
+/* ---------- masa rapor & kunci (16 Des 2026, keputusan user) ----------
+   tutup = belum dibuka (Terbitkan/Batalkan ditolak server; catatan & kehadiran boleh), buka = masa rapor,
+   kunci = sesudah rapor dibagikan: semua perubahan ditolak server kecuali siswa yang dibuka operator (dengan alasan).
+   Server: mtd_rapor_masa_status / _masa_atur / _buka_siswa_simpan / _buka_siswa_batal. */
+const rpMasaSt = () => (RP.masa && RP.masa.status) || "tutup";
+const rpDibuka = (nisn) => RP.masa && (RP.masa.buka_siswa || []).find((b) => b.nisn === nisn) || null;
+const rpTerkunci = (nisn) => rpMasaSt() === "kunci" && !rpDibuka(nisn);
+async function rpMuatMasa(gambar = true) {
+  try { RP.masa = await rpc("mtd_rapor_masa_status", { p_pin: PIN }); }
+  catch (e) { RP.masa = null; console.error(e); }
+  if (gambar) { rpGambarMasa(); if (RP.data) rpGambar(); }
+}
+function rpTombolMasa() {
+  const st = rpMasaSt(), adaBuka = RP.siswa.some((s) => rpDibuka(s.nisn));
+  const bisa = st === "buka" || (st === "kunci" && adaBuka);
+  if ($("rp-terbit")) {
+    $("rp-terbit").disabled = !RP.siswa.length || !bisa;
+    $("rp-terbit").textContent = st === "kunci" ? "Terbitkan ulang (siswa dibuka)" : "Terbitkan untuk siswa";
+    $("rp-terbit").title = st === "tutup" ? "Masa rapor belum dibuka operator" : st === "kunci" ? "Rapor dikunci; hanya siswa yang dibuka operator" : "Simpan rapor semua siswa yang tampil supaya bisa dilihat siswa lewat link";
+  }
+  if ($("rp-tarik") && !bisa) $("rp-tarik").disabled = true;
+}
+async function rpMasaAtur(status, pesan) {
+  if (!confirm(pesan)) return;
+  try { RP.masa = await rpc("mtd_rapor_masa_atur", { p_pin: PIN, p_status: status }); toast("Masa rapor diperbarui."); }
+  catch (e) { toast("Gagal: " + e.message); }
+  rpGambarMasa(); if (RP.data) rpGambar();
+}
+function rpGambarMasa() {
+  const box = $("rp-masa"); if (!box) return;
+  const m = RP.masa, admin = PERAN === "admin";
+  if (!m) { box.className = "rp-masa"; box.innerHTML = '<span class="redup">Status masa rapor belum dimuat.</span>'; rpTombolMasa(); return; }
+  const st = m.status, sejak = m.diubah ? ` sejak ${esc(rpWaktu(m.diubah))}${m.oleh ? ` oleh ${esc(m.oleh)}` : ""}` : "";
+  box.className = "rp-masa " + st;
+  let h = st === "tutup" ? `<b>⏸ Masa rapor semester ini belum dibuka.</b> Rapor belum bisa diterbitkan. Catatan guru dan kehadiran tetap bisa diisi.`
+    : st === "buka" ? `<b>🟢 Masa rapor dibuka</b>${sejak}. Rapor bisa diterbitkan dan diperbaiki. Sesudah rapor dibagikan, operator <b>mengunci</b> rapor.`
+    : `<b>🔒 Rapor semester ini dikunci</b>${sejak}. Rapor, catatan guru, dan kehadiran tidak bisa diubah lagi, kecuali siswa yang dibuka operator untuk kondisi khusus.`;
+  const B = m.buka_siswa || [];
+  if (st === "kunci" && B.length) h += `<div style="margin-top:6px"><b>Dibuka untuk diperbaiki</b> (terkunci lagi sesudah diterbitkan ulang):<ul>${B.map((b) =>
+    `<li>${esc(b.nama)} (${esc(b.kelompok || "")}): ${esc(b.alasan)}${admin ? ` <button class="garis kecil" data-rpk="${esc(b.nisn)}" type="button" style="height:28px;min-height:0;margin:0 0 0 6px">Kunci lagi</button>` : ""}</li>`).join("")}</ul></div>`;
+  if (admin) {
+    const tb = [];
+    if (st === "tutup") tb.push('<button class="utama" data-rpm="buka" type="button">Buka masa rapor</button>');
+    if (st === "buka") tb.push('<button class="utama" data-rpm="kunci" type="button">🔒 Kunci rapor semester ini</button>', '<button class="garis" data-rpm="tutup" type="button">Tutup masa rapor</button>');
+    if (st === "kunci") tb.push('<button class="garis" data-rpm="buka" type="button">Buka semua (kembali ke masa rapor)</button>');
+    h += `<div class="rp-masa-aksi">${tb.join("")}</div>`;
+    if (st === "kunci") {
+      const calon = RP.siswa.filter((s) => !rpDibuka(s.nisn));
+      h += `<div class="rp-masa-aksi"><b>Buka kunci siswa:</b>
+        <select id="rp-bk-siswa">${calon.length ? calon.map((s) => `<option value="${esc(s.nisn)}">${esc(s.nama)} (${esc(s.kelompok)})</option>`).join("") : '<option value="">Pilih kelompok/kelas di bawah dulu</option>'}</select>
+        <input id="rp-bk-alasan" maxlength="300" placeholder="Alasan wajib, mis. posisi berubah, rapor dicetak ulang">
+        <button class="utama" id="rp-bk-simpan" type="button">Buka kunci</button></div>`;
+    }
+    const R = m.riwayat || [];
+    if (R.length) h += `<details><summary>Riwayat masa rapor (${R.length})</summary><ul>${R.map((r) =>
+      `<li>${esc(rpWaktu(r.waktu))} · ${esc(r.aksi)}${r.nama ? ` · ${esc(r.nama)}` : ""}${r.alasan ? ` · "${esc(r.alasan)}"` : ""}${r.oleh ? ` · ${esc(r.oleh)}` : ""}</li>`).join("")}</ul></details>`;
+  }
+  box.innerHTML = h;
+  const pesan = { buka: st === "kunci" ? "Buka semua kunci dan kembali ke masa rapor? Semua guru bisa mengubah dan menerbitkan rapor lagi." : "Buka masa rapor semester ini? Guru bisa menerbitkan rapor.",
+    kunci: "Kunci rapor semester ini?\n\nSesudah dikunci, guru dan operator tidak bisa lagi menerbitkan, membatalkan, mengganti catatan, atau mengunggah kehadiran untuk semester ini. Kondisi khusus: buka kunci per siswa dengan alasan.",
+    tutup: "Tutup masa rapor? Rapor belum bisa diterbitkan sampai dibuka lagi (rapor yang sudah terbit tetap bisa dilihat siswa)." };
+  box.querySelectorAll("[data-rpm]").forEach((b) => b.onclick = () => rpMasaAtur(b.dataset.rpm, pesan[b.dataset.rpm]));
+  box.querySelectorAll("[data-rpk]").forEach((b) => b.onclick = async () => {
+    try { RP.masa = await rpc("mtd_rapor_buka_siswa_batal", { p_pin: PIN, p_nisn: [b.dataset.rpk] }); toast("Siswa dikunci lagi."); }
+    catch (e) { toast("Gagal: " + e.message); }
+    rpGambarMasa(); if (RP.data) rpGambar();
+  });
+  if ($("rp-bk-simpan")) $("rp-bk-simpan").onclick = async () => {
+    const n = $("rp-bk-siswa").value, alasan = $("rp-bk-alasan").value.trim();
+    if (!n) return toast("Pilih siswa lebih dulu.");
+    if (alasan.length < 5) return toast("Tulis alasan membuka kunci (paling sedikit 5 huruf).");
+    try { RP.masa = await rpc("mtd_rapor_buka_siswa_simpan", { p_pin: PIN, p_nisn: [n], p_alasan: alasan }); toast("Kunci siswa dibuka. Perbaiki, lalu tekan Terbitkan ulang."); }
+    catch (e) { toast("Gagal: " + e.message); }
+    rpGambarMasa(); if (RP.data) rpGambar();
+  };
+  rpTombolMasa();
+}
+// Rapor beku (isi terbitan, v2) → bentuk yang dipakai lembar Word.
+function rpDariBeku(isi) {
+  const per = isi.periode || {};
+  return {
+    per: { nama: per.nama || "", dari: per.dari },
+    opsi: { tanggal: isi.tanggal, tempat: isi.tempat || "Soreang" },
+    R: { s: isi.siswa || {}, a: isi.angka || {}, kalimat: isi.kalimat || [], pil: isi.pil, ket: isi.ket, jalanItem: isi.jalan || [],
+         materi: (isi.materi || []).map((m) => ({ ...m, level: (m.level || []).map((st) => (typeof st === "object" ? st : { st })) })),
+         P: isi.pertemuan || [], hadirTeks: isi.hadirTeks || "", asesmen: isi.asesmen, latih: isi.latih || [], mulai: isi.mulai, mulaiKet: isi.mulaiKet,
+         saranSiswa: isi.saran || [], catatan: isi.catatan || "", guruNama: isi.guru || "" },
+  };
+}
+
 /* ---------- Word (.docx) ---------- */
 function rpMuatDocx() {
   if (window.docx) return Promise.resolve(window.docx);
@@ -724,8 +822,9 @@ async function rpBuatDocx(daftar, opsi) {
   const bulet = (t) => par([run("•  ", { size: 15, color: NAVY, bold: true }), run(t, { size: 15 })], { indent: { left: 150, hanging: 150 }, after: 10 });
 
   const GAP = 200;
-  function lembar(R) {
-    const s = R.s, d = RP.data, per = d.periode;
+  // 16 Des 2026: per/opsi/tanda dari rapor beku (cetak ulang sama persis dengan yang dibagikan) atau data terkini (draf).
+  function lembar(R, per, opsi, tanda) {
+    const s = R.s;
     const ta = (per.nama || "").split(" ")[0], smt = /genap/i.test(per.nama) ? "Semester Genap" : "Semester Ganjil";
     const out = [];
     // Kop
@@ -849,16 +948,27 @@ async function rpBuatDocx(daftar, opsi) {
     // Tanpa ruang tanda tangan (keputusan user 5 Des): tempat/tanggal, nama guru Matdas, keterangan kecil miring.
     out.push(par(run(`${opsi.tempat}, ${rpTgl(opsi.tanggal)}`, { size: 15, color: T2 }), { align: AlignmentType.RIGHT, before: 120 }));
     if (R.guruNama) out.push(par([run("Guru Matematika Dasar: ", { size: 15, color: T2 }), run(R.guruNama, { size: 15, bold: true })], { align: AlignmentType.RIGHT, before: 20 }));
-    out.push(par(run("Dicetak dari sistem Matematika Dasar", { size: 13, italics: true, color: T3 }), { align: AlignmentType.RIGHT, before: 20 }));
+    out.push(par(run("Dicetak dari sistem Matematika Dasar" + (tanda ? ` · ${tanda}` : ""), { size: 13, italics: true, color: T3 }), { align: AlignmentType.RIGHT, before: 20 }));
     out.push(par([run(`Data dari aplikasi Matematika Dasar, ${rpTgl(per.dari)} – ${rpTgl(opsi.tanggal)}`, { size: 12, color: T3 }), run("\tSMA Plus Merdeka Soreang", { size: 12, color: T3 })],
       { border: { top: garis(GR2, 4) }, before: 90, tabs: [{ type: TabStopType.RIGHT, position: W }] }));
     return out;
   }
 
-  const sections = daftar.map((s) => ({
-    properties: { page: { size: { width: 12189, height: 18709 }, margin: { top: 420, bottom: 300, left: 624, right: 624, header: 0, footer: 0 } } },
-    children: lembar(rpSusun(s, rpTes(s.nisn), RP.data.atur, opsi)),
-  }));
+  // Siswa yang rapornya sudah diterbitkan: Word dari isi beku di server. Belum diterbitkan: data terkini, bertanda DRAF.
+  const beku = {}, nT = daftar.filter((s) => RP.terbit[s.nisn]).map((s) => s.nisn);
+  for (let i = 0; i < nT.length; i += 100)
+    (await rpc("mtd_rapor_terbit_isi", { p_pin: PIN, p_nisn: nT.slice(i, i + 100), p_periode: null }) || []).forEach((x) => { beku[x.nisn] = x; });
+  const sections = daftar.map((s) => {
+    const b = beku[s.nisn];
+    const isi = b ? rpDariBeku(b.isi) : null;
+    const tanda = !b ? "DRAF: belum diterbitkan, isi masih bisa berubah"
+      : b.ulang ? `Cetak ulang ${rpTgl(new Date().toISOString())} (diterbitkan ulang ${rpWaktu(b.ulang_waktu)}${b.ulang_alasan ? `: ${b.ulang_alasan}` : ""})`
+      : `Sesuai rapor yang diterbitkan ${rpWaktu(b.terbit)}`;
+    return {
+      properties: { page: { size: { width: 12189, height: 18709 }, margin: { top: 420, bottom: 300, left: 624, right: 624, header: 0, footer: 0 } } },
+      children: isi ? lembar(isi.R, isi.per, isi.opsi, tanda) : lembar(rpSusun(s, rpTes(s.nisn), RP.data.atur, opsi), RP.data.periode, opsi, tanda),
+    };
+  });
   const doc = new Document({ creator: "SMA Plus Merdeka Soreang", title: "Rapor Matematika Dasar",
     styles: { default: { document: { run: { font: F, size: 16 }, paragraph: { spacing: { before: 0, after: 0 } } } } }, sections });
   return Packer.toBlob(doc);
@@ -918,7 +1028,7 @@ async function rpUnduh(tombol, daftar) {
   $("rp-atur").addEventListener("toggle", () => { if ($("rp-atur").open) rpGambarAtur(); });
   // Isi pilihan saat subtab Rekomendasi Semester dibuka (G & RM sudah ada).
   document.querySelectorAll('.subtab [data-sub="rekom"]').forEach((b) => b.addEventListener("click", () => setTimeout(async () => {
-    await rpPilihan(); rpGambarAtur(); if (!$("rp-ha-unduh")) rpGambarHadir();
+    await rpPilihan(); rpGambarAtur(); if (!$("rp-ha-unduh")) rpGambarHadir(); rpMuatMasa();
     if ($("rp-pilih").value && (RP.basi || !RP.data || RP.nilai !== $("rp-pilih").value)) { RP.basi = false; rpMuat(); }
   }, 0)));
   rpMuatDocx.siap = () => rpMuatDocx().catch(() => {});

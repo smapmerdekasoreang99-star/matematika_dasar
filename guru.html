@@ -984,6 +984,8 @@ body.lihat .ubah { display: none !important; }
         <div class="kartu" id="rp-kartu"><h2>Rapor per siswa</h2>
           <p class="redup kecil" style="margin-top:0">Rapor perkembangan Matematika Dasar untuk siswa dan orang tua, <b>dilihat siswa lewat link</b> (tidak dicetak). Tinjau rekomendasi di atas dan <b>Terapkan</b> lebih dulu, periksa catatan guru (otomatis dari kalimat siap pakai; ganti per siswa bila perlu, pilihan langsung tersimpan), lalu tekan <b>Terbitkan untuk siswa</b>. Isi rapor dibekukan saat diterbitkan; bila ada perubahan sesudahnya, tekan Terbitkan lagi. Siswa membuka link di bawah dan memasukkan NISN + tanggal lahir.</p>
           <div class="baris kecil" id="rp-link-baris" style="flex-wrap:wrap;gap:var(--j2);align-items:center;margin-bottom:var(--j2)"><span>Link untuk siswa:</span><a id="rp-link" target="_blank" rel="noopener" style="word-break:break-all"></a><button class="garis kecil" id="rp-salin" type="button">Salin link</button></div>
+          <!-- 16 Des 2026: masa rapor (belum dibuka / dibuka / dikunci), buka kunci per siswa oleh operator -->
+          <div id="rp-masa" class="rp-masa"></div>
           <style>
             #rp-kartu .rp-alat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--j3);margin-top:var(--j3)}
             @media (max-width:760px){#rp-kartu .rp-alat{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -991,6 +993,18 @@ body.lihat .ubah { display: none !important; }
             #rp-kartu .rp-alat select,#rp-kartu .rp-alat input{width:100%;max-width:none;height:44px;box-sizing:border-box;margin:0}
             #rp-kartu .rp-aksi{display:flex;flex-wrap:wrap;align-items:center;gap:var(--j2);margin-top:var(--j3);padding-top:var(--j3);border-top:1px solid var(--garis)}
             #rp-kartu .rp-aksi .tumbuh{flex:1 1 auto}
+            .rp-masa{margin:var(--j2) 0 var(--j3);padding:10px 14px;border:1px solid var(--garis);border-left-width:4px;border-radius:var(--r2);background:var(--kertas-2);font-size:var(--h-s);color:var(--tinta);line-height:1.55}
+            .rp-masa:empty{display:none}
+            .rp-masa.tutup{border-left-color:var(--garis-2)}
+            .rp-masa.buka{border-left-color:var(--hijau,#2e7d4f)}
+            .rp-masa.kunci{border-left-color:var(--emas-tua,#a87a12);background:var(--emas-kabut)}
+            .rp-masa .rp-masa-aksi{display:flex;flex-wrap:wrap;gap:var(--j2);align-items:center;margin-top:8px}
+            .rp-masa .rp-masa-aksi button{min-height:0;height:36px;margin:0;font-size:13px}
+            .rp-masa .rp-masa-aksi select,.rp-masa .rp-masa-aksi input{width:auto;min-width:220px;height:36px;padding:4px 8px;font-size:13px;margin:0}
+            .rp-masa .rp-masa-aksi input{flex:1 1 260px}
+            .rp-masa ul{margin:6px 0 0;padding-left:20px}
+            .rp-masa details{margin-top:8px}
+            .rp-masa details summary{cursor:pointer;color:var(--tinta-2)}
             #rp-kartu .rp-aksi button{height:44px;min-height:0;margin:0;padding-top:0;padding-bottom:0;display:inline-flex;align-items:center;font-size:14px}
           </style>
           <div class="rp-alat">
@@ -4340,7 +4354,7 @@ window.addEventListener("resize", () => { clearTimeout(ukurT); ukurT = setTimeou
 /* ----------------------------------------------------------- mulai */
 (() => { const p = ssGet(KUNCI_PIN, null); if (p) masuk(p, true); })();
 </script>
-<script src="assets/rapor.js?v=13"></script>
+<script src="assets/rapor.js?v=14"></script>
 <script>
 /* Tombol mata di kotak PIN (13 Okt 2026): ketuk untuk melihat PIN yang diketik, ketuk lagi untuk menyembunyikan.
    Berdiri sendiri (gaya disisipkan di sini) supaya sama di semua aplikasi. Kotak PIN ditandai data-lihat. */

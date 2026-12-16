@@ -385,6 +385,14 @@ Keputusan user 1 Des: rapor **tidak dicetak** massal; siswa membuka **`rapor.htm
   `mtd_rapor_tarik`, `mtd_rapor_terbit_status` (PIN, siswa kelompok sendiri), `mtd_rapor_lihat(p_nisn, p_tgl_lahir)` tanpa PIN.
   Salah 8 kali dalam 15 menit untuk satu NISN → dikunci sementara (`mtd_rapor_coba`).
 - rapor.html menampilkan semua semester yang pernah diterbitkan (pilihan Semester bila lebih dari satu). Nama guru selalu tercetak.
+- **Masa rapor & kunci (16 Des 2026, keputusan user)**: kotak "Masa rapor" di kartu. Tiga keadaan per semester (`mtd_rapor_masa`):
+  belum dibuka (Terbitkan/Batalkan ditolak server; catatan & kehadiran boleh), **dibuka** (masa rapor), **dikunci** (sesudah
+  rapor dibagikan: Terbitkan, Batalkan, Catatan guru, dan unggah Kehadiran ditolak server untuk guru maupun operator).
+  Kondisi khusus: operator **membuka kunci per siswa dengan alasan** (`mtd_rapor_buka_siswa`); sesudah rapor siswa itu
+  diterbitkan ulang, kuncinya kembali sendiri dan rapor ditandai `ulang`. Semua langkah tercatat di `mtd_rapor_riwayat`.
+  **Word disusun dari rapor beku** (`mtd_rapor_terbit_isi`), jadi cetak ulang sama persis dengan yang dibagikan; siswa yang
+  belum diterbitkan dicetak dari data terkini dengan tanda "DRAF". Semester baru (1 Jan / 1 Jul) mulai "belum dibuka";
+  operator membuka masa rapor menjelang akhir semester. Migrasi `20261216150000_matdas_rapor_kunci_semester.sql`.
 
 
 Diukur 4 Okt 2026 di server Supabase Tryout (paket gratis, Tokyo) dengan 800 siswa tiruan
