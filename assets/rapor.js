@@ -946,9 +946,9 @@ async function rpBuatDocx(daftar, opsi) {
       run(": selesai lewat latihan di aplikasi.  ", { size: 13, color: T2 }), run("Lolos tes awal", { size: 13, bold: true }), run(": sudah dikuasai saat tes awal.  ", { size: 13, color: T2 }),
       run("Tes klaster", { size: 13, bold: true }), run(": asesmen akhir semester.", { size: 13, color: T2 })], { border: { top: garis(GR2, 4) }, before: 40 }));
     // Tanpa ruang tanda tangan (keputusan user 5 Des): tempat/tanggal, nama guru Matdas, keterangan kecil miring.
-    out.push(par(run(`${opsi.tempat}, ${rpTgl(opsi.tanggal)}`, { size: 15, color: T2 }), { align: AlignmentType.RIGHT, before: 120 }));
+    out.push(par(run(`${opsi.tempat}, ${rpTgl(opsi.tanggal)}`, { size: 15, color: T2 }), { align: AlignmentType.RIGHT, before: 320 }));   // 16 Des 2026: jarak sebelum tempat-tanggal diperlebar
     if (R.guruNama) out.push(par([run("Guru Matematika Dasar: ", { size: 15, color: T2 }), run(R.guruNama, { size: 15, bold: true })], { align: AlignmentType.RIGHT, before: 20 }));
-    out.push(par(run("Dicetak dari sistem Matematika Dasar" + (tanda ? ` · ${tanda}` : ""), { size: 13, italics: true, color: T3 }), { align: AlignmentType.RIGHT, before: 20 }));
+    out.push(par(run("Dicetak dari sistem Matematika Dasar" + (tanda ? ` · ${tanda}` : ""), { size: 13, italics: true, color: T3 }), { align: AlignmentType.RIGHT, before: R.guruNama ? 420 : 20 }));   // 16 Des 2026: jarak sesudah nama guru
     out.push(par([run(`Data dari aplikasi Matematika Dasar, ${rpTgl(per.dari)} – ${rpTgl(opsi.tanggal)}`, { size: 12, color: T3 }), run("\tSMA Plus Merdeka Soreang", { size: 12, color: T3 })],
       { border: { top: garis(GR2, 4) }, before: 90, tabs: [{ type: TabStopType.RIGHT, position: W }] }));
     return out;
