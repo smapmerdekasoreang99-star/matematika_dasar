@@ -796,7 +796,9 @@ async function rpBuatDocx(daftar, opsi) {
   const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, WidthType, AlignmentType, BorderStyle,
           ShadingType, VerticalAlign, TableLayoutType, TabStopType, HeightRule } = docx;
   const F = "Arial", NAVY = "1D2B4F", T1 = "1A2233", T2 = "475066", T3 = "7B8497", GR = "CDD3DE", GR2 = "E4E8EF", EMAS = "C9970C", PUCAT = "F2F4F8";
-  const W = 10941;   // lebar isi: 215 mm − 2 × 11 mm
+  const W = 10941;   // lebar rancangan: 215 mm − 2 × 11 mm (semua ukuran di bawah ditulis untuk lebar ini)
+  // 16 Des 2026: marjin kiri-kanan 11 → 16 mm; semua lebar sel/tabel/tab/gambar diskalakan dengan K.
+  const MKK = 907, K = (12189 - 2 * MKK) / W, S = (x) => Math.round(x * K);
   const nol = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
   const tanpa = { top: nol, bottom: nol, left: nol, right: nol };
   const garis = (c = GR, sz = 4) => ({ style: BorderStyle.SINGLE, size: sz, color: c });
@@ -807,16 +809,16 @@ async function rpBuatDocx(daftar, opsi) {
     children: (Array.isArray(isi) ? isi : [isi]).filter(Boolean) });
   const teks = (t, o = {}) => par(run(t, o), o);
   const label = (t, o = {}) => teks(t, { size: 13, bold: true, color: T3, caps: true, sp: 10, ...o });
-  const img = (g, o = {}) => new ImageRun({ type: "png", data: g.data, transformation: { width: o.w || g.w, height: o.h || g.h } });
-  const sel = (isi, w, o = {}) => new TableCell({ width: { size: w, type: WidthType.DXA }, columnSpan: o.span, borders: o.borders || tanpa,
+  const img = (g, o = {}) => new ImageRun({ type: "png", data: g.data, transformation: { width: Math.round((o.w || g.w) * K), height: Math.round((o.h || g.h) * K) } });
+  const sel = (isi, w, o = {}) => new TableCell({ width: { size: S(w), type: WidthType.DXA }, columnSpan: o.span, borders: o.borders || tanpa,
     shading: o.shade ? { fill: o.shade, type: ShadingType.CLEAR, color: "auto" } : undefined, verticalAlign: o.v || VerticalAlign.TOP,
     margins: { top: o.mt ?? 30, bottom: o.mb ?? 30, left: o.ml ?? 80, right: o.mr ?? 80 }, children: Array.isArray(isi) ? isi : [isi] });
-  const tabel = (lebar, baris, o = {}) => new Table({ width: { size: lebar.reduce((a, b) => a + b, 0), type: WidthType.DXA }, columnWidths: lebar,
+  const tabel = (lebar, baris, o = {}) => new Table({ width: { size: lebar.map(S).reduce((a, b) => a + b, 0), type: WidthType.DXA }, columnWidths: lebar.map(S),
     layout: TableLayoutType.FIXED, borders: o.borders || { top: nol, bottom: nol, left: nol, right: nol, insideHorizontal: nol, insideVertical: nol }, rows: baris });
   const baris = (sel2, o = {}) => new TableRow({ children: sel2, cantSplit: true, height: o.h ? { value: o.h, rule: HeightRule.ATLEAST } : undefined });
   const jarak = (tw = 90) => new Paragraph({ spacing: { before: 0, after: 0, line: tw, lineRule: "exact" }, children: [run("", { size: 2 })] });
   const judul = (t, kecil, lebar = W) => par([run(t, { size: 21, bold: true, color: NAVY }), ...(kecil ? [run("\t" + kecil, { size: 14, color: T3 })] : [])],
-    { border: { left: { style: BorderStyle.SINGLE, size: 18, color: EMAS, space: 4 } }, indent: { left: 90 }, after: 50, tabs: [{ type: TabStopType.RIGHT, position: lebar - 120 }] });
+    { border: { left: { style: BorderStyle.SINGLE, size: 18, color: EMAS, space: 4 } }, indent: { left: 90 }, after: 50, tabs: [{ type: TabStopType.RIGHT, position: S(lebar - 120) }] });
   const kotakT = { t: rpImgTanda("t"), d: rpImgTanda("d"), s: rpImgTanda("s"), b: rpImgTanda("b") };
   const legenda = (L) => par(L.flatMap(([st, t], i) => [img(kotakT[st]), run(" " + t + (i < L.length - 1 ? "     " : ""), { size: 13, color: T2 })]), { before: 30 });
   const bulet = (t) => par([run("•  ", { size: 15, color: NAVY, bold: true }), run(t, { size: 15 })], { indent: { left: 150, hanging: 150 }, after: 10 });
@@ -900,7 +902,7 @@ async function rpBuatDocx(daftar, opsi) {
       ...(c ? [sel(teks(b.kuasai ? "✓" : "", { size: 14, bold: true, color: NAVY, align: AlignmentType.RIGHT }), 190, { ml: 0, mr: 0, mt: 6, mb: 6, v: VerticalAlign.CENTER })] : []),
     ])));
     const kartuJudul = (t, skor) => par([run(t, { size: 15, bold: true }), ...(skor ? [run("\t" + skor, { size: 20, bold: true, color: NAVY })] : [])],
-      { tabs: [{ type: TabStopType.RIGHT, position: dalam }], after: 30 });
+      { tabs: [{ type: TabStopType.RIGHT, position: S(dalam) }], after: 30 });
     const As = R.asesmen;
     out.push(judul("Hasil asesmen akhir semester", As ? `Tes klaster Matdas, ${As.tanggal}` : "Tes klaster Matdas"));
     let kartu;
@@ -950,7 +952,7 @@ async function rpBuatDocx(daftar, opsi) {
     if (R.guruNama) out.push(par([run("Guru Matematika Dasar: ", { size: 15, color: T2 }), run(R.guruNama, { size: 15, bold: true })], { align: AlignmentType.RIGHT, before: 20 }));
     out.push(par(run("Dicetak dari sistem Matematika Dasar" + (tanda ? ` · ${tanda}` : ""), { size: 13, italics: true, color: T3 }), { align: AlignmentType.RIGHT, before: R.guruNama ? 420 : 20 }));   // 16 Des 2026: jarak sesudah nama guru
     out.push(par([run(`Data dari aplikasi Matematika Dasar, ${rpTgl(per.dari)} – ${rpTgl(opsi.tanggal)}`, { size: 12, color: T3 }), run("\tSMA Plus Merdeka Soreang", { size: 12, color: T3 })],
-      { border: { top: garis(GR2, 4) }, before: 90, tabs: [{ type: TabStopType.RIGHT, position: W }] }));
+      { border: { top: garis(GR2, 4) }, before: 90, tabs: [{ type: TabStopType.RIGHT, position: S(W) }] }));
     return out;
   }
 
@@ -965,7 +967,7 @@ async function rpBuatDocx(daftar, opsi) {
       : b.ulang ? `Cetak ulang ${rpTgl(new Date().toISOString())} (diterbitkan ulang ${rpWaktu(b.ulang_waktu)}${b.ulang_alasan ? `: ${b.ulang_alasan}` : ""})`
       : `Sesuai rapor yang diterbitkan ${rpWaktu(b.terbit)}`;
     return {
-      properties: { page: { size: { width: 12189, height: 18709 }, margin: { top: 680, bottom: 300, left: 624, right: 624, header: 0, footer: 0 } } },
+      properties: { page: { size: { width: 12189, height: 18709 }, margin: { top: 680, bottom: 300, left: MKK, right: MKK, header: 0, footer: 0 } } },
       children: isi ? lembar(isi.R, isi.per, isi.opsi, tanda) : lembar(rpSusun(s, rpTes(s.nisn), RP.data.atur, opsi), RP.data.periode, opsi, tanda),
     };
   });
