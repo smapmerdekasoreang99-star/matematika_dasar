@@ -338,6 +338,7 @@ function rpGambarHadir() {
   const box = $("rp-hadir"); if (!box) return;
   box.innerHTML = `<h3 class="rp-sub">🗓️ Kehadiran siswa dari absensi</h3>
     <p>Kehadiran di rapor dihitung <b>seluruhnya</b> dari isian ini, untuk ${PERAN === "admin" ? "semua siswa Matdas aktif" : "siswa kelompok Anda"}.</p>
+    <div id="rp-ha-ringkas" class="rp-ha-ringkas"><span class="kecil redup">Memuat ringkasan kehadiran…</span></div>
     <ol class="lk-langkah lk-3">
       <li><span><b>Unduh templat</b>Isian yang sudah tersimpan ikut tampil.<br><button class="kecil garis btn-unduh" data-fmt="xlsx" id="rp-ha-unduh" type="button" style="margin-top:8px">Unduh templat (.xlsx)</button></span></li>
       <li><span><b>Isi dari absensi</b>Kolom Jumlah pertemuan, Hadir, Sakit, Izin, dan Alpa semester ini.</span></li>
@@ -354,6 +355,31 @@ function rpGambarHadir() {
   $("rp-ha-unduh").onclick = (ev) => rpHadirAwalTemplat(ev.currentTarget);
   $("rp-ha-pilih").onclick = () => $("rp-ha-file").click();
   $("rp-ha-file").onchange = (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) rpHadirAwalUnggah(f); };
+  rpRingkasHadir();
+}
+// 16 Des 2026 (permintaan user): ringkasan kehadiran yang sudah diunggah, per kelompok Matdas:
+// "Sudah mengunggah kehadiran N siswa dari X siswa kelompok", lalu rata-rata Hadir/Sakit/Izin/Alpa
+// (persen dari jumlah pertemuan siswa yang sudah diisi). Admin: semua kelompok + baris total.
+async function rpRingkasHadir() {
+  const box = $("rp-ha-ringkas"); if (!box) return;
+  let L;
+  try { L = (await rpc("mtd_hadir_awal_daftar", { p_pin: PIN })).siswa || []; }
+  catch (e) { box.innerHTML = `<span class="kecil buruk">Ringkasan kehadiran gagal dimuat: ${esc(e.message)}</span>`; return; }
+  if (!L.length) { box.innerHTML = '<span class="kecil redup">Belum ada siswa Matdas aktif.</span>'; return; }
+  const baris = (judul, S) => {
+    const isi = S.filter((s) => s.pert != null), P = isi.reduce((t, s) => t + (s.pert || 0), 0);
+    const pr = (k) => P ? Math.round(isi.reduce((t, s) => t + (s[k] || 0), 0) * 1000 / P) / 10 : null;
+    const tk = (v) => v == null ? "–" : String(v).replace(".", ",") + "%";
+    // Jumlah pertemuan: satu angka bila sama untuk semua siswa, rentang bila berbeda (mis. siswa pindahan).
+    const np = isi.map((s) => s.pert || 0), pMin = Math.min(...np), pMax = Math.max(...np);
+    const jp = !isi.length ? "–" : pMin === pMax ? String(pMin) : `${pMin}–${pMax}`;
+    return `<div class="rp-ha-kel"><div><b>${esc(judul)}</b>: sudah mengunggah kehadiran <b>${isi.length}</b> siswa dari jumlah kelompok <b>${S.length}</b> siswa${isi.length < S.length ? ` <span class="lencana emas">${S.length - isi.length} belum</span>` : ' <span class="lencana baik">lengkap</span>'}</div>
+      <div class="rp-ha-rata">Jumlah pertemuan : <b>${jp}</b> &nbsp;-&nbsp; Hadir : <b>${tk(pr("hadir"))}</b> &nbsp;-&nbsp; Sakit : <b>${tk(pr("sakit"))}</b> &nbsp;-&nbsp; Izin : <b>${tk(pr("izin"))}</b> &nbsp;-&nbsp; Alpa : <b>${tk(pr("alpa"))}</b></div></div>`;
+  };
+  const kel = [...new Set(L.map((s) => s.kelompok))].sort((x, y) => x.localeCompare(y, "id", { numeric: true }));
+  box.innerHTML = kel.map((k) => baris("Kelompok " + k, L.filter((s) => s.kelompok === k))).join("")
+    + (kel.length > 1 ? baris("Semua kelompok", L) : "")
+    + '<div class="kecil redup">Rata-rata = persen dari jumlah pertemuan siswa yang sudah diunggah.</div>';
 }
 async function rpHadirAwalTemplat(tombol) {
   const lama = tombol.textContent; tombol.disabled = true; tombol.textContent = "Menyiapkan…";
@@ -416,6 +442,7 @@ async function rpHadirAwalUnggah(berkas) {
     const r = await rpc("mtd_hadir_awal_simpan", { p_pin: PIN, p_isi: isi });
     info.textContent = `Tersimpan: ${r.simpan} siswa${r.hapus ? `, ${r.hapus} dihapus` : ""}.`;
     toast("Kehadiran tersimpan. Terbitkan lagi rapor yang sudah diterbitkan.");
+    rpRingkasHadir();
     if (RP.data) await rpMuat();
   } catch (e) { console.error(e); info.textContent = ""; toast("Gagal: " + e.message); }
 }
