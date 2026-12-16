@@ -836,7 +836,7 @@ async function rpBuatDocx(daftar, opsi) {
         teks(smt.toUpperCase(), { size: 13, bold: true, color: T3, sp: 20, align: AlignmentType.RIGHT })], 2400,
         { v: VerticalAlign.CENTER, mr: 0, borders: { ...tanpa, left: garis(GR), bottom: { style: BorderStyle.DOUBLE, size: 6, color: NAVY } } }),
     ])]));
-    out.push(jarak(150));
+    out.push(jarak(320));   // 16 Des 2026: jarak garis kop ↔ kotak siswa diperlebar
     // Identitas
     const idW = [4558, 2507, 1595, 2281];
     out.push(tabel(idW, [baris([
@@ -845,7 +845,7 @@ async function rpBuatDocx(daftar, opsi) {
       sel([label("Kelas"), teks(s.kelas, { size: 19, bold: true })], idW[2], { borders: kotak() }),
       sel([label("Kelompok Matdas"), teks(s.kelompok, { size: 19, bold: true })], idW[3], { borders: kotak() }),
     ])]));
-    out.push(jarak(150));
+    out.push(jarak(300));   // 16 Des 2026: jarak kotak siswa ↔ Perjalanan semester diperlebar
     // Perjalanan
     out.push(judul("Perjalanan semester ini"));
     const kal = par(R.kalimat.map(([t, em]) => run(t, { size: 22, bold: true, color: em ? NAVY : T1 })), { line: 250 });
@@ -965,7 +965,7 @@ async function rpBuatDocx(daftar, opsi) {
       : b.ulang ? `Cetak ulang ${rpTgl(new Date().toISOString())} (diterbitkan ulang ${rpWaktu(b.ulang_waktu)}${b.ulang_alasan ? `: ${b.ulang_alasan}` : ""})`
       : `Sesuai rapor yang diterbitkan ${rpWaktu(b.terbit)}`;
     return {
-      properties: { page: { size: { width: 12189, height: 18709 }, margin: { top: 420, bottom: 300, left: 624, right: 624, header: 0, footer: 0 } } },
+      properties: { page: { size: { width: 12189, height: 18709 }, margin: { top: 680, bottom: 300, left: 624, right: 624, header: 0, footer: 0 } } },
       children: isi ? lembar(isi.R, isi.per, isi.opsi, tanda) : lembar(rpSusun(s, rpTes(s.nisn), RP.data.atur, opsi), RP.data.periode, opsi, tanda),
     };
   });
