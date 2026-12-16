@@ -940,6 +940,10 @@ body.lihat .ubah { display: none !important; }
             /* 16 Des 2026 (permintaan user): pilihan posisi lebih kecil hurufnya dan lebih lebar */
             #t-rekom select{font-size:var(--h-s);padding:6px 8px;min-width:340px}
             #t-rekom select[data-rmt],#t-rekom select[data-rml]{min-width:0;width:100%}
+            /* 16 Des 2026 (permintaan user): kolom Hasil tes per level, Saran, dan Tes Umum lebih lebar agar tidak terlalu banyak baris */
+            #t-rekom td:nth-child(5){min-width:260px}
+            #t-rekom td:nth-child(6){min-width:240px}
+            #t-rekom td:last-child{min-width:300px}
             #rp-atur{border:1px solid var(--garis);border-radius:var(--r2);background:var(--kertas-2)}
             #rp-atur>summary{padding:12px var(--j3);cursor:pointer;font-size:var(--h-m)}
             #rp-atur[open]>summary{border-bottom:1px solid var(--garis)}
