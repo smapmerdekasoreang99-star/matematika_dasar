@@ -488,7 +488,9 @@ async function rpHadirAwalUnggah(berkas) {
 }
 
 /* ---------- gambar kecil (kanvas → PNG) untuk Word ---------- */
-const RPW = { navy: "#1D2B4F", tinta: "#1A2233", tinta2: "#475066", tinta3: "#7B8497", garis: "#CDD3DE", garis2: "#E4E8EF", emas: "#C9970C", pucat: "#F2F4F8" };
+// 17 Des 2026 (permintaan user): Word rapor hitam-putih (hemat tinta, cetak cepat). Pembeda tanpa warna:
+// hitam penuh / abu-abu muda / kotak bertitik / kotak kosong. Link rapor.html tetap berwarna (tidak memakai berkas ini).
+const RPW = { navy: "#000000", tinta: "#000000", tinta2: "#333333", tinta3: "#595959", garis: "#808080", garis2: "#D9D9D9", emas: "#000000", pucat: "#FFFFFF" };
 const RP_MM_PX = 96 / 25.4;
 function rpKanvas(wmm, hmm, gambar) {
   const k = 12, c = document.createElement("canvas");
@@ -499,16 +501,16 @@ function rpKanvas(wmm, hmm, gambar) {
   return { data: u8, w: Math.round(wmm * RP_MM_PX), h: Math.round(hmm * RP_MM_PX) };
 }
 function rpArsir(g, x, y, w, h) {
-  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
-  g.fillStyle = "#fff"; g.fillRect(x, y, w, h);
-  g.strokeStyle = RPW.navy; g.lineWidth = 0.32;
-  for (let t = -h; t < w + h; t += 0.95) { g.beginPath(); g.moveTo(x + t, y + h); g.lineTo(x + t + h, y); g.stroke(); }
-  g.restore();
+  // 17 Des 2026 (user: "tidak perlu ada arsiran"): dulu garis miring; kini abu-abu muda polos (pemanggil memberi bingkai hitam).
+  g.fillStyle = "#C8C8C8"; g.fillRect(x, y, w, h);
 }
 function rpKotakGambar(g, x, y, s, st) {
   if (st === "t") { g.fillStyle = RPW.navy; g.fillRect(x, y, s, s); }
   else if (st === "d") { rpArsir(g, x, y, s, s); g.strokeStyle = RPW.navy; g.lineWidth = 0.25; g.strokeRect(x, y, s, s); }
-  else if (st === "s") { g.fillStyle = RPW.emas; g.fillRect(x, y, s, s); }
+  else if (st === "s") {   // sedang dikerjakan: kotak bergaris tebal + titik di tengah (dulu emas)
+    g.fillStyle = "#fff"; g.fillRect(x, y, s, s); g.strokeStyle = RPW.navy; g.lineWidth = 0.4; g.strokeRect(x + 0.2, y + 0.2, s - 0.4, s - 0.4);
+    g.fillStyle = RPW.navy; g.beginPath(); g.arc(x + s / 2, y + s / 2, s * 0.2, 0, Math.PI * 2); g.fill();
+  }
   else { g.fillStyle = "#fff"; g.fillRect(x, y, s, s); g.strokeStyle = RPW.tinta3; g.lineWidth = 0.22; g.strokeRect(x + 0.1, y + 0.1, s - 0.2, s - 0.2); }
 }
 const rpImgKotak = (lv) => { const k = Math.min(3.4, 26 / Math.max(lv.length, 1)), s = k * 0.76;
@@ -564,7 +566,7 @@ function rpImgJalan(items) {
     });
   });
 }
-// Grafik menit per pertemuan: di kelas (biru penuh) + mandiri (arsir), bertumpuk.
+// Grafik menit per pertemuan: di kelas (biru penuh) + mandiri (abu-abu muda), bertumpuk.
 function rpImgGrafik(P) {
   const W = 84, H = 30, ki = 6.5, ka = 1, at = 2, bw0 = 4;
   const maks = Math.max(60, Math.ceil(Math.max(0, ...P.map((p) => (p.kelas || 0) + (p.mandiri || 0))) / 20) * 20);
@@ -787,15 +789,31 @@ function rpMuatDocx() {
 }
 async function rpLogo() {
   if (rpLogo._u8) return rpLogo._u8;
-  try { rpLogo._u8 = new Uint8Array(await (await fetch("assets/logo.png")).arrayBuffer()); } catch (e) { rpLogo._u8 = null; }
+  try { rpLogo._u8 = await rpLogoHitamPutih(await (await fetch("assets/logo.png")).blob()); } catch (e) { rpLogo._u8 = null; }
   return rpLogo._u8;
+}
+// 17 Des 2026: logo kuning penuh → garis hitam di atas putih (warna terang jadi putih, gelap/merah jadi hitam).
+async function rpLogoHitamPutih(blob) {
+  const bmp = await createImageBitmap(blob), c = document.createElement("canvas");
+  c.width = bmp.width; c.height = bmp.height;
+  const g = c.getContext("2d"); g.drawImage(bmp, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const v = (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) < 150 ? 0 : 255;
+    p[i] = p[i + 1] = p[i + 2] = v;
+  }
+  g.putImageData(d, 0, 0);
+  const b64 = c.toDataURL("image/png").split(",")[1], bin = atob(b64), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
 }
 
 async function rpBuatDocx(daftar, opsi) {
   const docx = await rpMuatDocx(), logo = await rpLogo();
   const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, WidthType, AlignmentType, BorderStyle,
           ShadingType, VerticalAlign, TableLayoutType, TabStopType, HeightRule } = docx;
-  const F = "Arial", NAVY = "1D2B4F", T1 = "1A2233", T2 = "475066", T3 = "7B8497", GR = "CDD3DE", GR2 = "E4E8EF", EMAS = "C9970C", PUCAT = "F2F4F8";
+  // 17 Des 2026: hitam-putih (dulu biru tua/emas/latar pucat). Teks hitam, keterangan abu tua, garis abu; tanpa arsiran latar.
+  const F = "Arial", NAVY = "000000", T1 = "000000", T2 = "333333", T3 = "595959", GR = "808080", GR2 = "BFBFBF", EMAS = "000000", PUCAT = null;
   const W = 10941;   // lebar rancangan: 215 mm − 2 × 11 mm (semua ukuran di bawah ditulis untuk lebar ini)
   // 16 Des 2026: marjin kiri-kanan 11 → 16 mm; semua lebar sel/tabel/tab/gambar diskalakan dengan K.
   const MKK = 907, K = (12189 - 2 * MKK) / W, S = (x) => Math.round(x * K);
