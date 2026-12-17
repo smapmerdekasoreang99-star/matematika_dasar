@@ -155,6 +155,7 @@ async function rpPilihan() {
   const lama = sel.value, kelompok = $("rp-cakupan").value === "kelompok";
   $("rp-pilih-label").textContent = kelompok ? "Kelompok Matdas" : "Kelas (rombel)";
   $("rp-unduh-kelas").classList.toggle("hidden", !kelompok);
+  $("rp-unduh-semua").classList.toggle("hidden", kelompok || PERAN !== "admin");   // 18 Des 2026: unduh semua rombel sekaligus (operator)
   if (!kelompok && !RM) { try { RM = await rpc("mtd_klaster_rekomendasi", { p_pin: PIN }); } catch (e) { toast(e.message); } }
   if (kelompok) {
     const L = PERAN === "admin"
@@ -181,7 +182,8 @@ async function rpMuat() {
     RP.data = await rpc("mtd_rapor_data", { p_pin: PIN, p_kelompok: cak === "kelompok" ? nilai : null, p_kelas: cak === "kelas" ? nilai : null });
   } catch (e) { $("rp-isi").innerHTML = `<p class="pesan buruk">${esc(e.message)}</p>`; return; }
   RP.cakupan = cak; RP.nilai = nilai;
-  RP.siswa = (RP.data.siswa || []).slice().sort((a, b) => (a.kelompok || "").localeCompare(b.kelompok || "", "id", { numeric: true }) || a.nama.localeCompare(b.nama, "id"));
+  // 18 Des 2026: per kelas (rombel) urut nama saja, supaya mudah dibagikan wali kelas.
+  RP.siswa = (RP.data.siswa || []).slice().sort((a, b) => (cak === "kelas" ? 0 : (a.kelompok || "").localeCompare(b.kelompok || "", "id", { numeric: true })) || a.nama.localeCompare(b.nama, "id"));
   // Variasi kalimat bergiliran menurut urutan siswa di kelompoknya (teman sekelompok tidak sama persis).
   const giliran = {};
   RP.siswa.forEach((s) => {
@@ -1011,6 +1013,25 @@ async function rpUnduhPerKelas(tombol) {
   } catch (e) { console.error(e); toast("Gagal menyusun rapor: " + e.message); }
   finally { tombol.disabled = false; tombol.textContent = lama; }
 }
+// 18 Des 2026 (permintaan user): rapor dikumpulkan per rombel karena dibagikan wali kelas.
+// Operator: satu berkas Word per kelas untuk SEMUA kelas, berurutan (data tiap kelas dimuat seperti memilih kelas itu).
+async function rpUnduhSemuaKelas(tombol) {
+  const kelas = [...$("rp-pilih").options].map((o) => o.value).filter(Boolean);
+  if (!kelas.length) return toast("Daftar kelas belum ada. Pilih Cakupan: Per kelas (rombel) lebih dulu.");
+  if (!confirm(`Unduh rapor ${kelas.length} kelas (satu berkas Word per kelas)? Proses ini memakan waktu beberapa menit. Bila Chrome bertanya "unduh beberapa berkas", pilih Izinkan.`)) return;
+  const lama = tombol.textContent, gagal = []; tombol.disabled = true;
+  try {
+    for (const [i, k] of kelas.entries()) {
+      tombol.textContent = `Menyiapkan ${i + 1}/${kelas.length}…`;
+      $("rp-pilih").value = k; await rpMuat();
+      if (RP.cakupan !== "kelas" || RP.nilai !== k || !RP.siswa.length) { gagal.push(k); continue; }
+      await simpanBerkas(await rpBuatDocx(RP.siswa, rpOpsi()), `Rapor_Matdas_kelas_${potongNama(k)}.docx`);
+      if (i < kelas.length - 1) await new Promise((r) => setTimeout(r, 700));
+    }
+    toast(`${kelas.length - gagal.length} berkas rapor diunduh (satu per kelas).` + (gagal.length ? ` Gagal/kosong: ${gagal.join(", ")}` : ""));
+  } catch (e) { console.error(e); toast("Gagal menyusun rapor: " + e.message); }
+  finally { tombol.disabled = false; tombol.textContent = lama; }
+}
 async function rpUnduh(tombol, daftar) {
   if (!RP.data || !daftar.length) return toast("Pilih kelompok atau kelas lebih dulu.");
   const opsi = rpOpsi();
@@ -1034,6 +1055,7 @@ async function rpUnduh(tombol, daftar) {
   $("rp-muat").onclick = () => rpMuat();
   $("rp-unduh").onclick = (ev) => rpUnduh(ev.currentTarget, RP.siswa);
   $("rp-unduh-kelas").onclick = (ev) => rpUnduhPerKelas(ev.currentTarget);
+  $("rp-unduh-semua").onclick = (ev) => rpUnduhSemuaKelas(ev.currentTarget);
   $("rp-terbit").onclick = (ev) => rpTerbitkan(ev.currentTarget);
   $("rp-tarik").onclick = (ev) => rpTarik(ev.currentTarget);
   const link = new URL("rapor.html", location.href).href;

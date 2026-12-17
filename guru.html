@@ -1017,6 +1017,7 @@ body.lihat .ubah { display: none !important; }
             <span class="tumbuh"></span>
             <button class="garis" id="rp-muat" title="Ambil ulang data rapor dari server">Muat ulang</button>
             <button class="btn-unduh" data-fmt="docx" id="rp-unduh-kelas" disabled title="Cadangan: satu berkas Word untuk tiap kelas (rombel) di kelompok ini">Word per kelas</button>
+            <button class="btn-unduh hidden" data-fmt="docx" id="rp-unduh-semua" title="Operator: satu berkas Word untuk tiap kelas (rombel), semua kelas sekaligus — untuk dibagikan wali kelas">Word semua kelas</button>
             <button class="btn-unduh" data-fmt="docx" id="rp-unduh" disabled title="Cadangan: rapor semua siswa yang tampil dalam satu berkas Word, satu lembar Folio per siswa">Unduh Word</button>
             <button class="garis" id="rp-tarik" disabled title="Siswa yang tampil tidak bisa melihat rapornya lagi sampai diterbitkan ulang">Batalkan terbit</button>
             <button class="utama" id="rp-terbit" disabled title="Simpan rapor semua siswa yang tampil supaya bisa dilihat siswa lewat link">Terbitkan untuk siswa</button>
@@ -4354,7 +4355,7 @@ window.addEventListener("resize", () => { clearTimeout(ukurT); ukurT = setTimeou
 /* ----------------------------------------------------------- mulai */
 (() => { const p = ssGet(KUNCI_PIN, null); if (p) masuk(p, true); })();
 </script>
-<script src="assets/rapor.js?v=18"></script>
+<script src="assets/rapor.js?v=19"></script>
 <script>
 /* Tombol mata di kotak PIN (13 Okt 2026): ketuk untuk melihat PIN yang diketik, ketuk lagi untuk menyembunyikan.
    Berdiri sendiri (gaya disisipkan di sini) supaya sama di semua aplikasi. Kotak PIN ditandai data-lihat. */
